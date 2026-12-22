@@ -7,8 +7,10 @@ env:
   BASE_URL: https://backstage.__PROD_DOMAIN__
   ARGOCD_URL: https://argocd.__PROD_DOMAIN__
   IMAGE_REGISTRY: __REGISTRY__
-  # for links to Kargo and to dev, and for the hostnames of new services
+  # which app-config files of the portal are loaded
+  BACKSTAGE_ENV: __BACKSTAGE_ENV__
   PLATFORM_DOMAIN: __NONPROD_DOMAIN__
+  PROD_DOMAIN: __PROD_DOMAIN__
   POSTGRES_HOST: backstage-postgres
   POSTGRES_PORT: "5432"
   POSTGRES_USER: backstage

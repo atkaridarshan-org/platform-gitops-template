@@ -136,6 +136,7 @@ The Applications are in `clusters/<cluster>/bootstrap/platform.yaml`, and the ot
 | Image policy | On the same clusters: a platform image that cannot be verified is refused, other images start |
 | Alerts, dashboards and logs | On the same clusters: the rules and dashboards are loaded, and logs reach Loki |
 | Separate prod | On local clusters, one for each folder in `clusters/`, without monitoring and logs: each creates only its own Applications and namespaces. Kargo skips the Argo CD step for prod, and only for prod |
+| Developer portal with two clusters | On two local clusters: one portal in prod read the Applications and pods of dev, staging and prod |
 | `terraform/gitops-roles.tf` | `terraform validate` together with the example. Not applied |
 | The settings themselves | They come from a platform that runs on EKS |
 

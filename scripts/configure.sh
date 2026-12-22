@@ -35,9 +35,9 @@ if [[ ${SEPARATE_PROD:-} == true ]]; then
 fi
 [[ $status == 0 ]] || exit 1
 
-export KARGO_SYNCS_PROD=false
+export KARGO_SYNCS_PROD=false BACKSTAGE_ENV=production,separate-prod
 if [[ $SEPARATE_PROD == false ]]; then
-  KARGO_SYNCS_PROD=true
+  KARGO_SYNCS_PROD=true BACKSTAGE_ENV=production
   for name in AWS_ACCOUNT_ID AWS_REGION PLATFORM_NAME DOMAIN; do
     nonprod=NONPROD_$name
     export "PROD_$name=${!nonprod}"
@@ -50,6 +50,7 @@ if [[ $SEPARATE_PROD == false ]]; then
     find clusters/prod -type d -empty -delete # Git leaves the emptied folders
   fi
   if [[ -d optional/backstage/clusters/prod ]]; then
+    git rm -rq optional/backstage/clusters/nonprod
     git mv optional/backstage/clusters/prod optional/backstage/clusters/nonprod
   fi
 fi
