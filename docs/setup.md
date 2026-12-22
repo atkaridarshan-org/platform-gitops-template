@@ -97,11 +97,13 @@ The Applications are in `bootstrap/platform.yaml`. Keep the gateway, DNS, cert-m
 |---|---|
 | Filling in the settings, with and without the portal | CI, on every pull request |
 | Plain manifests and Bookstore's chart values | CI, against the Kubernetes schemas. Kinds from add-ons, such as Kargo's, have no schema there and are skipped |
-| Argo CD installs everything from a filled-in copy | Once, on a local throwaway cluster with sample values |
+| Argo CD installs a filled-in copy | By hand on local throwaway clusters with sample values. Argo CD created every Application, and everything that needs no AWS became healthy. In two halves, because 8 GB of memory is too little for all of it at once |
+| Image policy | On the same clusters: a platform image that cannot be verified is refused, other images start |
+| Alerts, dashboards and logs | On the same clusters: the rules and dashboards are loaded, and logs reach Loki |
 | `terraform/gitops-roles.tf` | `terraform validate` together with the example. Not applied |
 | The settings themselves | They come from a platform that runs on EKS |
 
-Not tested yet: all of it together in a clean AWS account. That includes the load balancer, DNS, node scaling, image signature checks, Kargo's promotions and backups with the roles from this repo, and calling `ci-workflows` from another organization. v1.0.0 waits for that.
+Not tested yet: all of it together in a clean AWS account. That includes the load balancer, DNS, node scaling, accepting a signed image, Kargo's promotions and backups with the roles from this repo, and calling `ci-workflows` from another organization. v1.0.0 waits for that.
 
 ## Get improvements later
 
