@@ -1,0 +1,22 @@
+# Lets the developer portal, which runs in the prod cluster, read this cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: backstage-access
+  namespace: argocd
+spec:
+  project: platform
+  sources:
+    - repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
+      path: clusters/nonprod/backstage
+      targetRevision: main
+    - repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
+      path: platform/backstage-role
+      targetRevision: main
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: backstage
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [ServerSideApply=true, SkipDryRunOnMissingResource=true]
+    retry: { limit: 10, backoff: { duration: 15s, factor: 2, maxDuration: 3m } }
