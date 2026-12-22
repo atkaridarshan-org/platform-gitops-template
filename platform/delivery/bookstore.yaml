@@ -35,13 +35,13 @@ metadata:
 spec:
   subscriptions:
     - image:
-        repoURL: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/bookstore-backend
+        repoURL: __REGISTRY__/bookstore-backend
         imageSelectionStrategy: NewestBuild
         allowTagsRegexes: ["^main-[0-9a-f]+$"]
         platform: linux/amd64
         discoveryLimit: 5
     - image:
-        repoURL: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/bookstore-frontend
+        repoURL: __REGISTRY__/bookstore-frontend
         imageSelectionStrategy: NewestBuild
         allowTagsRegexes: ["^main-[0-9a-f]+$"]
         platform: linux/amd64
@@ -55,13 +55,13 @@ metadata:
 spec:
   subscriptions:
     - image:
-        repoURL: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/bookstore-backend
+        repoURL: __REGISTRY__/bookstore-backend
         imageSelectionStrategy: SemVer
         constraint: ">=1.0.0"
         platform: linux/amd64
         discoveryLimit: 5
     - image:
-        repoURL: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/bookstore-frontend
+        repoURL: __REGISTRY__/bookstore-frontend
         imageSelectionStrategy: SemVer
         constraint: ">=1.0.0"
         platform: linux/amd64
@@ -92,11 +92,14 @@ spec:
     - name: repoURL
       value: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
     - name: backend
-      value: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/bookstore-backend
+      value: __REGISTRY__/bookstore-backend
     - name: frontend
-      value: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/bookstore-frontend
+      value: __REGISTRY__/bookstore-frontend
     - name: charts
       value: https://github.com/atkaridarshan-org/helm-charts.git
+    # Kargo reaches only the Argo CD of its own cluster. In another one, Argo CD picks up the merge by itself
+    - name: syncsProd
+      value: "__KARGO_SYNCS_PROD__"
   steps:
     # retries: on a new cluster, credentials and Applications can appear shortly after the first promotion starts
     - uses: git-clone
@@ -170,6 +173,7 @@ spec:
     # syncs now instead of waiting for the next poll, and succeeds only once both are healthy
     # The ApplicationSet reads a new chartRelease a few minutes late, so wait until the chart itself is applied
     - uses: argocd-update
+      if: ${{ success() && (ctx.stage != 'prod' || vars.syncsProd == 'true') }}
       retry: { errorThreshold: 10, timeout: 15m }
       config:
         apps:

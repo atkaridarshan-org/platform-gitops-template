@@ -1,6 +1,6 @@
 partOf: bookstore
 image:
-  repository: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/bookstore-backend
+  repository: __REGISTRY__/bookstore-backend
   tag: 1.2.0
 containerPort: 8000
 env:
@@ -11,5 +11,5 @@ envFrom:
 route:
   enabled: true
   gateway: { name: platform-gateway, namespace: gateway }
-  hostnames: [bookstore-staging.__DOMAIN__]
+  hostnames: [bookstore-staging.__NONPROD_DOMAIN__]
   pathPrefix: /api

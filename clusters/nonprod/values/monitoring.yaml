@@ -1,4 +1,4 @@
 grafana:
   grafana.ini:
     server:
-      root_url: https://grafana.__DOMAIN__
+      root_url: https://grafana.__NONPROD_DOMAIN__

@@ -1,0 +1,46 @@
+# Platform add-ons: may install anything, anywhere.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1" # before the Applications that use it
+spec:
+  description: Shared add-ons, owned by platform-team
+  sourceRepos: ["*"]
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+---
+# Bookstore: only its own namespaces, only these kinds, nothing cluster-wide.
+# Secrets are left out on purpose: they must never come from Git.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: bookstore
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1" # before the Applications that use it
+spec:
+  description: Bookstore, owned by bookstore-team
+  sourceRepos:
+    - https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
+    - https://github.com/atkaridarshan-org/helm-charts.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: bookstore-prod
+  namespaceResourceWhitelist:
+    - { group: "", kind: ConfigMap }
+    - { group: "", kind: Service }
+    - { group: "", kind: ServiceAccount }
+    - { group: apps, kind: Deployment }
+    - { group: apps, kind: StatefulSet }
+    - { group: autoscaling, kind: HorizontalPodAutoscaler }
+    - { group: batch, kind: CronJob }
+    - { group: policy, kind: PodDisruptionBudget }
+    - { group: networking.k8s.io, kind: NetworkPolicy }
+    - { group: gateway.networking.k8s.io, kind: HTTPRoute }

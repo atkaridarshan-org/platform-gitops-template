@@ -1,5 +1,5 @@
 api:
-  host: kargo.__DOMAIN__
+  host: kargo.__NONPROD_DOMAIN__
   # Holds the admin password hash and token key; created by hand, see README
   secret:
     name: kargo-admin
@@ -11,7 +11,7 @@ api:
     terminatedUpstream: true
   argocd:
     urls:
-      "": https://argocd.__DOMAIN__
+      "": https://argocd.__NONPROD_DOMAIN__
 controller:
   serviceAccount:
-    iamRole: arn:aws:iam::__AWS_ACCOUNT_ID__:role/__PLATFORM_NAME__-registry-kargo
+    iamRole: arn:aws:iam::__NONPROD_AWS_ACCOUNT_ID__:role/__NONPROD_PLATFORM_NAME__-registry-kargo

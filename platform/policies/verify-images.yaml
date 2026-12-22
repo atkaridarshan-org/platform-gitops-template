@@ -27,7 +27,7 @@ spec:
         operations: [CREATE, UPDATE]
         resources: [pods]
   matchImageReferences:
-    - glob: "__AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/*"
+    - glob: "__REGISTRY__/*"
   credentials:
     providers: [amazon]
   attestors:

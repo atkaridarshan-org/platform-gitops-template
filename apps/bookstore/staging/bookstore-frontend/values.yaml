@@ -1,10 +1,10 @@
 partOf: bookstore
 image:
-  repository: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/bookstore-frontend
+  repository: __REGISTRY__/bookstore-frontend
   tag: 1.2.0
 containerPort: 8080
 route:
   enabled: true
   gateway: { name: platform-gateway, namespace: gateway }
-  hostnames: [bookstore-staging.__DOMAIN__]
+  hostnames: [bookstore-staging.__NONPROD_DOMAIN__]
   pathPrefix: /

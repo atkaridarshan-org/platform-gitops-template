@@ -7,7 +7,7 @@ metadata:
   namespace: platform-prod
   annotations:
     # may only add files under backstage-postgres/ in the backup bucket (terraform/gitops-roles.tf)
-    eks.amazonaws.com/role-arn: arn:aws:iam::__AWS_ACCOUNT_ID__:role/__PLATFORM_NAME__-backup-backstage-postgres
+    eks.amazonaws.com/role-arn: arn:aws:iam::__PROD_AWS_ACCOUNT_ID__:role/__PROD_PLATFORM_NAME__-backup-backstage-postgres
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -68,7 +68,7 @@ spec:
               command:
                 - sh
                 - -c
-                - aws s3 cp --no-progress /backup/sql.gz "s3://__PLATFORM_NAME__-backups-__AWS_ACCOUNT_ID__/backstage-postgres/$(date -u +%Y-%m-%dT%H%M%SZ).sql.gz"
+                - aws s3 cp --no-progress /backup/sql.gz "s3://__PROD_PLATFORM_NAME__-backups-__PROD_AWS_ACCOUNT_ID__/backstage-postgres/$(date -u +%Y-%m-%dT%H%M%SZ).sql.gz"
               env:
                 - { name: HOME, value: /tmp }
               resources:

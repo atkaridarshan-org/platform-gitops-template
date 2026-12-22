@@ -1,10 +1,10 @@
-awsRegion: __AWS_REGION__
+awsRegion: __NONPROD_AWS_REGION__
 autoDiscovery:
-  clusterName: __PLATFORM_NAME__
+  clusterName: __NONPROD_PLATFORM_NAME__
 # Must match the cluster's Kubernetes minor version
 image:
   tag: v1.36.2
 rbac:
   serviceAccount:
     annotations:
-      eks.amazonaws.com/role-arn: arn:aws:iam::__AWS_ACCOUNT_ID__:role/__PLATFORM_NAME__-cluster-autoscaler
+      eks.amazonaws.com/role-arn: arn:aws:iam::__NONPROD_AWS_ACCOUNT_ID__:role/__NONPROD_PLATFORM_NAME__-cluster-autoscaler

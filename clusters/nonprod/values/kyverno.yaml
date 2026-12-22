@@ -2,5 +2,5 @@ admissionController:
   rbac:
     serviceAccount:
       annotations:
-        eks.amazonaws.com/role-arn: arn:aws:iam::__AWS_ACCOUNT_ID__:role/__PLATFORM_NAME__-registry-kyverno
+        eks.amazonaws.com/role-arn: arn:aws:iam::__NONPROD_AWS_ACCOUNT_ID__:role/__NONPROD_PLATFORM_NAME__-registry-kyverno
 # shortcut: one replica each, so deployments to checked namespaces wait while Kyverno restarts; use 3 admission replicas for high availability

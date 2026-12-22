@@ -1,0 +1,8 @@
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::__PROD_AWS_ACCOUNT_ID__:role/__PROD_PLATFORM_NAME__-external-dns
+env:
+  - name: AWS_DEFAULT_REGION
+    value: __PROD_AWS_REGION__
+domainFilters: [__PROD_DOMAIN__]
+txtOwnerId: __PROD_PLATFORM_NAME__
