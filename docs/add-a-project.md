@@ -12,10 +12,10 @@ Create the GitHub team `shop-team` in the organization and add its members. Give
 
 | File | Add |
 |---|---|
-| `bootstrap/projects.yaml` | An AppProject `shop`, limited to the namespaces `shop-dev`, `shop-staging` and `shop-prod` |
-| `platform/namespaces/shop.yaml` | The three namespaces with their labels, quota and `default-deny-ingress` policy, copied from `bookstore.yaml` |
-| The same file | For each namespace, a policy that lets the load balancer reach the services. Copy `web-from-load-balancer` from `apps/bookstore/mongodb/network-policies.yaml` and set its `namespace`. Without it, every request times out. |
-| `platform/gateway/gateway.yaml` | The three namespaces in the list of the `https` listener |
+| `clusters/nonprod/bootstrap/projects.yaml` | An AppProject `shop`, limited to the namespaces `shop-dev`, `shop-staging` and `shop-prod` |
+| `clusters/nonprod/namespaces/shop-<environment>.yaml` | One file for each of the three namespaces, with its labels, quota and `default-deny-ingress` policy, copied from `bookstore-<environment>.yaml` |
+| The same files | A policy that lets the load balancer reach the services. Copy `web-from-load-balancer` from `apps/bookstore/mongodb/network-policies.yaml` and set its `namespace`. Without it, every request times out. |
+| `clusters/nonprod/gateway/gateway.yaml` | The three namespaces in the list of the `https` listener |
 | `platform/delivery/shop.yaml` | A Kargo `Project`, a `ProjectConfig` with the policy `glob:shop-*`, and the `charts` Warehouse, copied from `bookstore.yaml`. Leave out the rest: each service brings its own Warehouse and Stages. |
 | `.github/CODEOWNERS` | `/apps/shop/ @__GITHUB_ORG__/shop-team @__GITHUB_ORG__/platform-team` |
 
@@ -39,4 +39,4 @@ kubectl get projects.kargo.akuity.io shop
 kubectl -n argocd get appproject shop
 ```
 
-A project with a database also needs its own manifests and an Application for them in `bootstrap/services.yaml`. `apps/bookstore/mongodb/` shows how.
+A project with a database also needs its own manifests and an Application for them in `clusters/nonprod/bootstrap/`, next to the services. `apps/bookstore/mongodb/` shows how.

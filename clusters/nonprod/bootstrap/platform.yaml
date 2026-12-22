@@ -1,4 +1,5 @@
-# One Application per shared add-on. Settings for each are in platform/<name>/.
+# One Application per add-on of this cluster, with its version. Settings shared by every cluster are in platform/<name>/,
+# and the ones of this cluster in values/.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -66,7 +67,7 @@ spec:
   project: platform
   source:
     repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
-    path: platform/namespaces
+    path: clusters/nonprod/namespaces
     targetRevision: main
   destination:
     server: https://kubernetes.default.svc
@@ -115,7 +116,7 @@ spec:
       targetRevision: 3.8.0
       helm:
         releaseName: aws-load-balancer-controller
-        valueFiles: [$values/platform/aws-load-balancer-controller/values.yaml]
+        valueFiles: [$values/platform/aws-load-balancer-controller/values.yaml, $values/clusters/nonprod/values/aws-load-balancer-controller.yaml]
     - repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
       targetRevision: main
       ref: values
@@ -141,7 +142,7 @@ spec:
       targetRevision: 1.24.0
       helm:
         releaseName: external-dns
-        valueFiles: [$values/platform/external-dns/values.yaml]
+        valueFiles: [$values/platform/external-dns/values.yaml, $values/clusters/nonprod/values/external-dns.yaml]
     - repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
       targetRevision: main
       ref: values
@@ -167,7 +168,7 @@ spec:
       targetRevision: 9.61.0
       helm:
         releaseName: cluster-autoscaler
-        valueFiles: [$values/platform/cluster-autoscaler/values.yaml]
+        valueFiles: [$values/platform/cluster-autoscaler/values.yaml, $values/clusters/nonprod/values/cluster-autoscaler.yaml]
     - repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
       targetRevision: main
       ref: values
@@ -187,10 +188,13 @@ metadata:
   namespace: argocd
 spec:
   project: platform
-  source:
-    repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
-    path: platform/gateway
-    targetRevision: main
+  sources:
+    - repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
+      path: platform/gateway
+      targetRevision: main
+    - repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
+      path: clusters/nonprod/gateway
+      targetRevision: main
   destination:
     server: https://kubernetes.default.svc
     namespace: gateway
@@ -212,7 +216,7 @@ spec:
       targetRevision: 3.10.0
       helm:
         releaseName: kyverno
-        valueFiles: [$values/platform/kyverno/values.yaml]
+        valueFiles: [$values/clusters/nonprod/values/kyverno.yaml]
     - repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
       targetRevision: main
       ref: values
@@ -256,7 +260,7 @@ spec:
       targetRevision: 1.12.10
       helm:
         releaseName: kargo
-        valueFiles: [$values/platform/kargo/values.yaml]
+        valueFiles: [$values/clusters/nonprod/values/kargo.yaml]
     - repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
       targetRevision: main
       ref: values
@@ -300,7 +304,7 @@ spec:
       targetRevision: 96.9.2
       helm:
         releaseName: monitoring
-        valueFiles: [$values/platform/monitoring/values.yaml]
+        valueFiles: [$values/platform/monitoring/values.yaml, $values/clusters/nonprod/values/monitoring.yaml]
     - repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
       targetRevision: main
       ref: values

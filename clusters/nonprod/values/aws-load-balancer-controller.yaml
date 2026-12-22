@@ -1,0 +1,7 @@
+clusterName: __PLATFORM_NAME__
+region: __AWS_REGION__
+vpcId: __VPC_ID__
+serviceAccount:
+  name: aws-load-balancer-controller
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::__AWS_ACCOUNT_ID__:role/__PLATFORM_NAME__-lb-controller

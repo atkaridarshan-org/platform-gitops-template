@@ -15,7 +15,7 @@ fi
 
 echo "Manifests"
 # every YAML file except Helm values, the settings of services and the dashboards
-files=$(git ls-files bootstrap platform apps | grep '\.yaml$' | grep -vE 'values\.yaml$|/config\.yaml$|^platform/monitoring/dashboards/')
+files=$(git ls-files clusters platform apps | grep '\.yaml$' | grep -vE 'values\.yaml$|^clusters/[^/]+/values/|/config\.yaml$|^platform/monitoring/dashboards/')
 # shellcheck disable=SC2086 # one argument per file, and no name has spaces
 check $files
 

@@ -1,4 +1,4 @@
-# The platform's single entry point: one load balancer for every project and environment.
+# What every cluster's gateway has in common. The Gateway itself, with its domain and certificate, is in clusters/<cluster>/gateway/.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -11,19 +11,6 @@ metadata:
 spec:
   controllerName: gateway.k8s.aws/alb
 ---
-apiVersion: gateway.k8s.aws/v1
-kind: LoadBalancerConfiguration
-metadata:
-  name: platform-gateway
-  namespace: gateway
-spec:
-  scheme: internet-facing
-  defaultTargetGroupConfiguration:
-    name: platform-gateway
-  listenerConfigurations:
-    - protocolPort: HTTPS:443
-      defaultCertificate: __CERTIFICATE_ARN__
----
 # For every service behind the gateway. Services do not log this path.
 apiVersion: gateway.k8s.aws/v1
 kind: TargetGroupConfiguration
@@ -34,38 +21,6 @@ spec:
   defaultConfiguration:
     healthCheckConfig:
       healthCheckPath: /healthz
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: Gateway
-metadata:
-  name: platform-gateway
-  namespace: gateway
-spec:
-  gatewayClassName: alb
-  infrastructure:
-    parametersRef:
-      group: gateway.k8s.aws
-      kind: LoadBalancerConfiguration
-      name: platform-gateway
-  listeners:
-    # HTTP only redirects, so only this namespace may attach routes to it
-    - name: http
-      protocol: HTTP
-      port: 80
-      allowedRoutes:
-        namespaces: { from: Same }
-    - name: https
-      protocol: HTTPS
-      port: 443
-      hostname: "*.__DOMAIN__"
-      allowedRoutes:
-        namespaces:
-          from: Selector
-          selector:
-            matchExpressions:
-              - key: kubernetes.io/metadata.name
-                operator: In
-                values: [argocd, kargo, bookstore-dev, bookstore-staging, bookstore-prod, platform-prod, monitoring]
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

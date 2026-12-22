@@ -1,5 +1,5 @@
-# One Application for every apps/<project>/<environment>/<service>/config.yaml.
-# Adding a service or environment is adding a folder; nothing here changes.
+# One Application for every apps/<project>/<environment>/<service>/config.yaml in dev and staging.
+# Adding a service is adding a folder; nothing here changes.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -13,7 +13,8 @@ spec:
         repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
         revision: main
         files:
-          - path: apps/*/*/*/config.yaml
+          - path: apps/*/dev/*/config.yaml
+          - path: apps/*/staging/*/config.yaml
   template:
     metadata:
       name: "{{ .path.basename }}-{{ index .path.segments 2 }}"
@@ -58,7 +59,6 @@ spec:
         elements:
           - environment: dev
           - environment: staging
-          - environment: prod
   template:
     metadata:
       name: "bookstore-mongodb-{{ .environment }}"
@@ -79,24 +79,3 @@ spec:
       syncPolicy:
         automated: { prune: true, selfHeal: true }
         retry: { limit: 10, backoff: { duration: 15s, factor: 2, maxDuration: 3m } }
----
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: bookstore-backup
-  namespace: argocd
-  labels:
-    project: bookstore
-    environment: prod
-spec:
-  project: bookstore
-  source:
-    repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
-    path: apps/bookstore/backup
-    targetRevision: main
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: bookstore-prod
-  syncPolicy:
-    automated: { prune: true, selfHeal: true }
-    retry: { limit: 10, backoff: { duration: 15s, factor: 2, maxDuration: 3m } }

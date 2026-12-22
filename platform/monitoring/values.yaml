@@ -22,9 +22,6 @@ grafana:
   # Created by hand, see README
   admin:
     existingSecret: grafana-admin
-  grafana.ini:
-    server:
-      root_url: https://grafana.__DOMAIN__
   additionalDataSources:
     - name: Loki
       type: loki
