@@ -1,0 +1,45 @@
+# The cluster's single entry point: one load balancer for every project and environment in it.
+apiVersion: gateway.k8s.aws/v1
+kind: LoadBalancerConfiguration
+metadata:
+  name: platform-gateway
+  namespace: gateway
+spec:
+  scheme: internet-facing
+  defaultTargetGroupConfiguration:
+    name: platform-gateway
+  listenerConfigurations:
+    - protocolPort: HTTPS:443
+      defaultCertificate: __PROD_CERTIFICATE_ARN__
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: platform-gateway
+  namespace: gateway
+spec:
+  gatewayClassName: alb
+  infrastructure:
+    parametersRef:
+      group: gateway.k8s.aws
+      kind: LoadBalancerConfiguration
+      name: platform-gateway
+  listeners:
+    # HTTP only redirects, so only this namespace may attach routes to it
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces: { from: Same }
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: "*.__PROD_DOMAIN__"
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [argocd, bookstore-prod, platform-prod, monitoring]

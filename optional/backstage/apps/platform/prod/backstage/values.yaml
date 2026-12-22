@@ -1,13 +1,14 @@
 partOf: platform
 image:
-  repository: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/backstage
+  repository: __REGISTRY__/backstage
   tag: main-759f93d
 containerPort: 7007
 env:
-  BASE_URL: https://backstage.__DOMAIN__
-  ARGOCD_URL: https://argocd.__DOMAIN__
-  IMAGE_REGISTRY: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__
-  PLATFORM_DOMAIN: __DOMAIN__
+  BASE_URL: https://backstage.__PROD_DOMAIN__
+  ARGOCD_URL: https://argocd.__PROD_DOMAIN__
+  IMAGE_REGISTRY: __REGISTRY__
+  # for links to Kargo and to dev, and for the hostnames of new services
+  PLATFORM_DOMAIN: __NONPROD_DOMAIN__
   POSTGRES_HOST: backstage-postgres
   POSTGRES_PORT: "5432"
   POSTGRES_USER: backstage
@@ -31,5 +32,5 @@ readinessProbe:
 route:
   enabled: true
   gateway: { name: platform-gateway, namespace: gateway }
-  hostnames: [backstage.__DOMAIN__]
+  hostnames: [backstage.__PROD_DOMAIN__]
   pathPrefix: /

@@ -22,7 +22,7 @@ spec:
         # how the developer portal finds a service's Applications
         backstage.io/kubernetes-id: "{{ .path.basename }}"
       annotations:
-        # lets only the project's shared Kargo stage, or the service's own one, trigger a sync
+        # lets only the project's shared Kargo stage, or the service's own one, trigger a sync, when Kargo runs in this cluster
         kargo.akuity.io/authorized-stage: "{{ index .path.segments 1 }}:{{ index .path.segments 2 }},{{ index .path.segments 1 }}:{{ .path.basename }}-{{ index .path.segments 2 }}"
     spec:
       project: "{{ index .path.segments 1 }}"

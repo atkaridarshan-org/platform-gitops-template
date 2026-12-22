@@ -10,7 +10,7 @@ spec:
     name: platform-gateway
   listenerConfigurations:
     - protocolPort: HTTPS:443
-      defaultCertificate: __CERTIFICATE_ARN__
+      defaultCertificate: __NONPROD_CERTIFICATE_ARN__
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -34,7 +34,7 @@ spec:
     - name: https
       protocol: HTTPS
       port: 443
-      hostname: "*.__DOMAIN__"
+      hostname: "*.__NONPROD_DOMAIN__"
       allowedRoutes:
         namespaces:
           from: Selector
@@ -42,4 +42,5 @@ spec:
             matchExpressions:
               - key: kubernetes.io/metadata.name
                 operator: In
+                # the prod ones exist here only when one cluster runs everything
                 values: [argocd, kargo, bookstore-dev, bookstore-staging, bookstore-prod, platform-prod, monitoring]

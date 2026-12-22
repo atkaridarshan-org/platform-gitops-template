@@ -6,7 +6,7 @@
 
 ## Context
 
-The account number, region, domain, repo address and a few IDs from Terraform appear in about 35 files: hostnames, image addresses, role ARNs, alert links. They differ for everyone who uses this template. Argo CD applies the files as they are in Git, so something has to put the values in.
+The account number, region, domain, repo address and a few IDs from Terraform appear in about 45 files: hostnames, image addresses, role ARNs, alert links. They differ for everyone who uses this template. Argo CD applies the files as they are in Git, so something has to put the values in.
 
 ## Decision
 

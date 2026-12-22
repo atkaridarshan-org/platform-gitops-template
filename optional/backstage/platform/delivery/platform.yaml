@@ -24,7 +24,7 @@ metadata:
 spec:
   subscriptions:
     - image:
-        repoURL: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/backstage
+        repoURL: __REGISTRY__/backstage
         imageSelectionStrategy: NewestBuild
         allowTagsRegexes: ["^main-[0-9a-f]+$"]
         platform: linux/amd64
@@ -50,7 +50,7 @@ spec:
         - name: environment
           value: prod
         - name: image
-          value: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/backstage
+          value: __REGISTRY__/backstage
         - name: pullRequest
           value: "true"
         - name: evidence

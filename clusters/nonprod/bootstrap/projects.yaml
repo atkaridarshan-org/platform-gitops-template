@@ -35,6 +35,7 @@ spec:
       namespace: bookstore-dev
     - server: https://kubernetes.default.svc
       namespace: bookstore-staging
+    # exists here only when one cluster runs everything
     - server: https://kubernetes.default.svc
       namespace: bookstore-prod
   namespaceResourceWhitelist:

@@ -7,7 +7,7 @@ metadata:
   namespace: bookstore-prod
   annotations:
     # may only add files under bookstore-mongodb/ in the backup bucket (terraform/gitops-roles.tf)
-    eks.amazonaws.com/role-arn: arn:aws:iam::__AWS_ACCOUNT_ID__:role/__PLATFORM_NAME__-backup-bookstore-mongodb
+    eks.amazonaws.com/role-arn: arn:aws:iam::__PROD_AWS_ACCOUNT_ID__:role/__PROD_PLATFORM_NAME__-backup-bookstore-mongodb
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -62,7 +62,7 @@ spec:
               command:
                 - sh
                 - -c
-                - aws s3 cp --no-progress /backup/archive.gz "s3://__PLATFORM_NAME__-backups-__AWS_ACCOUNT_ID__/bookstore-mongodb/$(date -u +%Y-%m-%dT%H%M%SZ).archive.gz"
+                - aws s3 cp --no-progress /backup/archive.gz "s3://__PROD_PLATFORM_NAME__-backups-__PROD_AWS_ACCOUNT_ID__/bookstore-mongodb/$(date -u +%Y-%m-%dT%H%M%SZ).archive.gz"
               env:
                 - { name: HOME, value: /tmp }
               resources:

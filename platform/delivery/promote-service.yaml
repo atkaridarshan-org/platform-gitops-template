@@ -18,6 +18,9 @@ spec:
       value: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
     - name: charts
       value: https://github.com/atkaridarshan-org/helm-charts.git
+    # Kargo reaches only the Argo CD of its own cluster. In another one, Argo CD picks up the merge by itself
+    - name: syncsProd
+      value: "__KARGO_SYNCS_PROD__"
   steps:
     # retries: on a new cluster, credentials and Applications can appear shortly after the first promotion starts
     - uses: git-clone
@@ -78,7 +81,7 @@ spec:
     # The Application of a new service appears a few minutes after the merge. Retries start at 5 ms and double, so 18 take about 11 minutes and 10 only 3 seconds.
     # The ApplicationSet reads a new chartRelease a few minutes late, so wait until the chart itself is applied
     - uses: argocd-update
-      if: ${{ commitFrom(vars.charts) != nil }}
+      if: ${{ success() && commitFrom(vars.charts) != nil && (vars.environment != 'prod' || vars.syncsProd == 'true') }}
       retry: { errorThreshold: 18, timeout: 15m }
       config:
         apps:
@@ -89,7 +92,7 @@ spec:
                 updateTargetRevision: false
     # Without a chart there is no revision to wait for, and Kargo refuses an empty one
     - uses: argocd-update
-      if: ${{ commitFrom(vars.charts) == nil }}
+      if: ${{ success() && commitFrom(vars.charts) == nil && (vars.environment != 'prod' || vars.syncsProd == 'true') }}
       retry: { errorThreshold: 18, timeout: 15m }
       config:
         apps:

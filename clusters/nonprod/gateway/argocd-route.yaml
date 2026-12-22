@@ -7,7 +7,7 @@ spec:
   parentRefs:
     - name: platform-gateway
       namespace: gateway
-  hostnames: [argocd.__DOMAIN__]
+  hostnames: [argocd.__NONPROD_DOMAIN__]
   rules:
     - backendRefs:
         - name: argocd-server

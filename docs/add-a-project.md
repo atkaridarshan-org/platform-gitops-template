@@ -12,10 +12,10 @@ Create the GitHub team `shop-team` in the organization and add its members. Give
 
 | File | Add |
 |---|---|
-| `clusters/nonprod/bootstrap/projects.yaml` | An AppProject `shop`, limited to the namespaces `shop-dev`, `shop-staging` and `shop-prod` |
-| `clusters/nonprod/namespaces/shop-<environment>.yaml` | One file for each of the three namespaces, with its labels, quota and `default-deny-ingress` policy, copied from `bookstore-<environment>.yaml` |
+| `clusters/*/bootstrap/projects.yaml` | An AppProject `shop`, limited to the namespaces `shop-dev` and `shop-staging` in non-prod, and `shop-prod` in prod |
+| `clusters/<cluster>/namespaces/shop-<environment>.yaml` | One file for each namespace, in the cluster where it runs, with its labels, quota and `default-deny-ingress` policy, copied from `bookstore-<environment>.yaml` |
 | The same files | A policy that lets the load balancer reach the services. Copy `web-from-load-balancer` from `apps/bookstore/mongodb/network-policies.yaml` and set its `namespace`. Without it, every request times out. |
-| `clusters/nonprod/gateway/gateway.yaml` | The three namespaces in the list of the `https` listener |
+| `clusters/*/gateway/gateway.yaml` | The namespaces of that cluster in the list of the `https` listener |
 | `platform/delivery/shop.yaml` | A Kargo `Project`, a `ProjectConfig` with the policy `glob:shop-*`, and the `charts` Warehouse, copied from `bookstore.yaml`. Leave out the rest: each service brings its own Warehouse and Stages. |
 | `.github/CODEOWNERS` | `/apps/shop/ @__GITHUB_ORG__/shop-team @__GITHUB_ORG__/platform-team` |
 
@@ -23,7 +23,7 @@ Keep the label `project: shop` on the namespaces. It is what makes Kyverno check
 
 ## 3. Kargo's Git access
 
-After the merge, Kargo creates the namespace `shop`. Put the Kargo App's Secret there, as described in [GitHub Apps](github-apps.md#store-the-credentials), with `project=shop`.
+After the merge, Kargo creates the namespace `shop` in non-prod. Put the Kargo App's Secret there, as described in [GitHub Apps](github-apps.md#store-the-credentials), with `project=shop`.
 
 ## 4. First service
 
@@ -34,9 +34,9 @@ If you use the developer portal, also add a `System` named `shop` to a `catalog-
 ## Check that it works
 
 ```bash
-kubectl get namespace -l project=shop
-kubectl get projects.kargo.akuity.io shop
-kubectl -n argocd get appproject shop
+kubectl get namespace -l project=shop              # in each cluster
+kubectl -n argocd get appproject shop              # in each cluster
+kubectl get projects.kargo.akuity.io shop          # in non-prod
 ```
 
-A project with a database also needs its own manifests and an Application for them in `clusters/nonprod/bootstrap/`, next to the services. `apps/bookstore/mongodb/` shows how.
+A project with a database also needs its own manifests and an Application for them in `clusters/<cluster>/bootstrap/`, next to the services. `apps/bookstore/mongodb/` shows how.
