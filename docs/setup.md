@@ -100,7 +100,7 @@ Follow the steps above with these differences:
 - For the Actions variables in step 5, use the `NONPROD_` values.
 - Where these guides say `clusters/prod/` or "the prod cluster", read `clusters/nonprod/` and your only cluster.
 
-To split it later, take `clusters/prod/` from the template again, move prod's files back into it, and set `syncsProd` to `"false"` in `platform/delivery/`. The new cluster starts with an empty database, so [restore a backup](restore-database.md) there before you send users to it.
+Splitting it later is a migration, not a setting, so choose two clusters from the start if prod will hold real data. **Do not simply move prod's files to `clusters/prod/`:** Argo CD deletes what disappears from its folder, and with the namespace `bookstore-prod` it deletes the database and its disk. Build the new cluster next to the old one, [back up and restore](restore-database.md) the data, check it, and only then remove prod from the old cluster.
 
 ## What you rely on from this organization
 
