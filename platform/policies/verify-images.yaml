@@ -1,0 +1,44 @@
+# Only images built and signed by the shared pipeline (ci-workflows) may run in project namespaces.
+# The signer is that pipeline, not the service's own repo, so one rule covers every service.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-platform-images
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  # Pods only: adding digests to Deployments would make Argo CD see them as changed
+  autogen:
+    podControllers:
+      controllers: []
+  # Checked when a pod starts. Repeating it in the background needs registry access for another Kyverno component and only reports errors without it.
+  evaluation:
+    background:
+      enabled: false
+  webhookConfiguration:
+    timeoutSeconds: 25
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - { key: project, operator: Exists }
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: "__AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/*"
+  credentials:
+    providers: [amazon]
+  attestors:
+    - name: pipeline
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subjectRegExp: ^https://github\.com/atkaridarshan-org/ci-workflows/\.github/workflows/container-release\.yml@refs/tags/v2(\.[0-9]+){0,2}$
+        ctlog:
+          url: https://rekor.sigstore.dev
+  validations:
+    - expression: images.containers.map(image, verifyImageSignatures(image, [attestors.pipeline])).all(e, e > 0)
+      message: The image must be signed by the platform's release pipeline (ci-workflows).

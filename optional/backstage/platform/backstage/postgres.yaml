@@ -1,0 +1,77 @@
+# The portal's database. Needs the Secret backstage (see docs/backstage.md).
+# shortcut: a single replica with nightly backups, so the portal is down while its disk or node is
+apiVersion: v1
+kind: Service
+metadata:
+  name: backstage-postgres
+  namespace: platform-prod
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: backstage-postgres
+  ports:
+    - name: postgres
+      port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: backstage-postgres
+  namespace: platform-prod
+  labels:
+    app.kubernetes.io/name: backstage-postgres
+    app.kubernetes.io/part-of: platform
+spec:
+  serviceName: backstage-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: backstage-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: backstage-postgres
+        app.kubernetes.io/part-of: platform
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70 # postgres in the alpine image
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          env:
+            - name: POSTGRES_USER
+              value: backstage
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: backstage, key: POSTGRES_PASSWORD } }
+            # a subfolder, because a new disk has a lost+found folder in its root
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          readinessProbe:
+            exec: { command: [pg_isready, -U, backstage, -h, 127.0.0.1] }
+            periodSeconds: 10
+          livenessProbe:
+            exec: { command: [pg_isready, -U, backstage, -h, 127.0.0.1] }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+  volumeClaimTemplates:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 5Gi } }

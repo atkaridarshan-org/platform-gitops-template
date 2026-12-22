@@ -1,0 +1,125 @@
+# Two-tier: the severe alert inhibits the lesser one (see ../values.yaml).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: custom-workload-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: custom.deployments
+      interval: 30s
+      rules:
+        - alert: DeploymentFullyDown
+          # a deliberately paused deployment is not an outage
+          expr: |
+            kube_deployment_spec_replicas > 0
+            and kube_deployment_spec_paused == 0
+            and kube_deployment_status_replicas_available == 0
+          for: 5m
+          keep_firing_for: 5m
+          labels:
+            severity: critical
+            category: application
+            component: kubernetes
+          annotations:
+            summary: "Deployment {{ $labels.deployment }} fully down in {{ $labels.namespace }}"
+            description: "ALL {{ $labels.deployment }} replicas unavailable for 5m. Service is completely unreachable."
+            runbook_url: "https://github.com/__GITHUB_ORG__/__GITOPS_REPO__/blob/main/docs/alert-runbooks.md#deploymentfullydown"
+        - alert: DeploymentDegraded
+          # ratio, so it scales with replica count; not status_replicas_unavailable, which also counts the extra pod of a rollout
+          expr: |
+            kube_deployment_spec_replicas > 0
+            and kube_deployment_spec_paused == 0
+            and (
+              (kube_deployment_spec_replicas - kube_deployment_status_replicas_available)
+              / kube_deployment_spec_replicas
+            ) > 0.25
+          for: 15m
+          keep_firing_for: 10m
+          labels:
+            severity: warning
+            category: application
+            component: kubernetes
+          annotations:
+            summary: "Deployment {{ $labels.deployment }} > 25% replicas unavailable"
+            description: "{{ $labels.deployment }} in {{ $labels.namespace }} has {{ $value | humanizePercentage }} replicas unavailable."
+            runbook_url: "https://github.com/__GITHUB_ORG__/__GITOPS_REPO__/blob/main/docs/alert-runbooks.md#deploymentdegraded"
+        - alert: DeploymentRolloutStuck
+          # Kubernetes sets this when new pods have not become ready within the deployment's deadline, 10 minutes by default
+          expr: kube_deployment_status_condition{condition="Progressing", status="false"} == 1
+          for: 5m
+          keep_firing_for: 10m
+          labels:
+            severity: warning
+            category: application
+            component: kubernetes
+          annotations:
+            summary: "Deployment {{ $labels.deployment }} rollout stuck"
+            description: "{{ $labels.deployment }} in {{ $labels.namespace }} has new pods that do not become ready. The old pods keep serving."
+            runbook_url: "https://github.com/__GITHUB_ORG__/__GITOPS_REPO__/blob/main/docs/alert-runbooks.md#deploymentrolloutstuck"
+
+    - name: custom.statefulsets
+      interval: 30s
+      rules:
+        - alert: StatefulSetFullyUnavailable
+          expr: |
+            kube_statefulset_status_replicas_ready == 0
+            and kube_statefulset_replicas > 0
+          for: 5m
+          keep_firing_for: 5m
+          labels:
+            severity: critical
+            category: platform
+            component: kubernetes
+          annotations:
+            summary: "StatefulSet {{ $labels.statefulset }} is completely down"
+            description: "ALL replicas of {{ $labels.statefulset }} in {{ $labels.namespace }} are down."
+            runbook_url: "https://github.com/__GITHUB_ORG__/__GITOPS_REPO__/blob/main/docs/alert-runbooks.md#statefulsetfullyunavailable"
+        - alert: StatefulSetReplicasNotReady
+          expr: |
+            kube_statefulset_status_replicas_ready
+            < kube_statefulset_replicas
+          for: 10m
+          keep_firing_for: 10m
+          labels:
+            severity: warning
+            category: platform
+            component: kubernetes
+          annotations:
+            summary: "StatefulSet {{ $labels.statefulset }} has unready replicas"
+            description: "{{ $labels.statefulset }} in {{ $labels.namespace }} has fewer ready replicas than desired."
+            runbook_url: "https://github.com/__GITHUB_ORG__/__GITOPS_REPO__/blob/main/docs/alert-runbooks.md#statefulsetreplicasnotready"
+
+    - name: custom.backups
+      interval: 5m
+      rules:
+        # The second half covers a backup that has never succeeded
+        - alert: BackupMissing
+          expr: |
+            time() - kube_cronjob_status_last_successful_time{cronjob=~".+-backup"} > 36 * 3600
+            or
+            (time() - kube_cronjob_created{cronjob=~".+-backup"} > 36 * 3600
+              unless on (namespace, cronjob) kube_cronjob_status_last_successful_time)
+          labels:
+            severity: critical
+            category: platform
+            component: kubernetes
+          annotations:
+            summary: "No recent backup from {{ $labels.cronjob }}"
+            description: "{{ $labels.cronjob }} in {{ $labels.namespace }} has not succeeded for more than 36 hours."
+            runbook_url: "https://github.com/__GITHUB_ORG__/__GITOPS_REPO__/blob/main/docs/alert-runbooks.md#backupmissing"
+
+    - name: custom.logs
+      interval: 1m
+      rules:
+        - alert: LogsLost
+          expr: sum by (instance, reason) (increase(loki_write_dropped_entries_total[15m])) > 0
+          for: 15m
+          labels:
+            severity: warning
+            category: platform
+            component: logging
+          annotations:
+            summary: "Logs from {{ $labels.instance }} are being lost"
+            description: "Alloy on {{ $labels.instance }} has been dropping log lines for 15 minutes: {{ $labels.reason }}."
+            runbook_url: "https://github.com/__GITHUB_ORG__/__GITOPS_REPO__/blob/main/docs/alert-runbooks.md#logslost"

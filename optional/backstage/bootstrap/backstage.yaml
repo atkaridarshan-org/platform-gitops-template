@@ -1,0 +1,19 @@
+# The developer portal's database, permissions and backup. The portal itself is in apps/platform/.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: backstage-platform
+  namespace: argocd
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
+    path: platform/backstage
+    targetRevision: main
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform-prod
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [ServerSideApply=true, SkipDryRunOnMissingResource=true]
+    retry: { limit: 10, backoff: { duration: 15s, factor: 2, maxDuration: 3m } }

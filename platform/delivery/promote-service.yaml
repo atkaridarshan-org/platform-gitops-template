@@ -1,0 +1,96 @@
+# Promotes the image and the chart of one service that has its own pipeline, in any project. Its stages are in <service>-<environment>.yaml.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: ClusterPromotionTask
+metadata:
+  name: promote-service
+spec:
+  vars:
+    - name: service
+    - name: environment
+    - name: image
+    # "true" waits for a person to merge a pull request
+    - name: pullRequest
+      value: "false"
+    # Why the version is fit to deploy, shown in the pull request
+    - name: evidence
+      value: This image and this chart already ran in staging.
+    - name: gitRepo
+      value: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
+    - name: charts
+      value: https://github.com/atkaridarshan-org/helm-charts.git
+  steps:
+    # retries: on a new cluster, credentials and Applications can appear shortly after the first promotion starts
+    - uses: git-clone
+      retry: { errorThreshold: 10 }
+      config:
+        repoURL: ${{ vars.gitRepo }}
+        checkout:
+          - branch: main
+            path: ./repo
+    # For a new service the image or the chart arrives first, and the other is still missing
+    - uses: yaml-update
+      if: ${{ imageFrom(vars.image) != nil }}
+      config:
+        path: ./repo/apps/${{ ctx.project }}/${{ vars.environment }}/${{ vars.service }}/values.yaml
+        updates:
+          - key: image.tag
+            value: ${{ imageFrom(vars.image).Tag }}
+    - uses: yaml-update
+      if: ${{ commitFrom(vars.charts) != nil }}
+      config:
+        path: ./repo/apps/${{ ctx.project }}/${{ vars.environment }}/${{ vars.service }}/config.yaml
+        updates:
+          - key: chartRelease
+            value: ${{ commitFrom(vars.charts).Tag }}
+    - uses: git-commit
+      config:
+        path: ./repo
+        message: "chore(${{ ctx.project }}): deploy ${{ vars.service }} ${{ imageFrom(vars.image)?.Tag }}${{ commitFrom(vars.charts) != nil ? ' with chart ' + commitFrom(vars.charts).Tag : '' }} to ${{ vars.environment }}"
+    - uses: git-push
+      if: ${{ vars.pullRequest == 'false' }}
+      config:
+        path: ./repo
+        targetBranch: main
+    - uses: git-push
+      as: push-branch
+      if: ${{ vars.pullRequest == 'true' }}
+      config:
+        path: ./repo
+        generateTargetBranch: true
+    - uses: git-open-pr
+      as: open-pr
+      if: ${{ vars.pullRequest == 'true' }}
+      config:
+        repoURL: ${{ vars.gitRepo }}
+        provider: github
+        sourceBranch: ${{ task.outputs['push-branch'].branch }}
+        targetBranch: main
+        title: "chore(${{ ctx.project }}): deploy ${{ vars.service }} ${{ imageFrom(vars.image)?.Tag }}${{ commitFrom(vars.charts) != nil ? ' with chart ' + commitFrom(vars.charts).Tag : '' }} to ${{ vars.environment }}"
+        description: Merging this deploys to ${{ vars.environment }}. ${{ vars.evidence }}
+    # skipped when the environment already runs this version, so there is nothing to merge
+    - uses: git-wait-for-pr
+      if: ${{ vars.pullRequest == 'true' && status('open-pr') != 'Skipped' }}
+      config:
+        repoURL: ${{ vars.gitRepo }}
+        provider: github
+        prNumber: ${{ task.outputs['open-pr'].pr.id }}
+    # syncs now instead of waiting for the next poll, and succeeds only once the service is healthy
+    # The Application of a new service appears a few minutes after the merge. Retries start at 5 ms and double, so 18 take about 11 minutes and 10 only 3 seconds.
+    # The ApplicationSet reads a new chartRelease a few minutes late, so wait until the chart itself is applied
+    - uses: argocd-update
+      if: ${{ commitFrom(vars.charts) != nil }}
+      retry: { errorThreshold: 18, timeout: 15m }
+      config:
+        apps:
+          - name: ${{ vars.service }}-${{ vars.environment }}
+            sources:
+              - repoURL: ${{ vars.charts }}
+                desiredRevision: ${{ commitFrom(vars.charts).ID }}
+                updateTargetRevision: false
+    # Without a chart there is no revision to wait for, and Kargo refuses an empty one
+    - uses: argocd-update
+      if: ${{ commitFrom(vars.charts) == nil }}
+      retry: { errorThreshold: 18, timeout: 15m }
+      config:
+        apps:
+          - name: ${{ vars.service }}-${{ vars.environment }}

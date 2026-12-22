@@ -1,0 +1,202 @@
+# Prometheus, Alertmanager and Grafana. Alert rules, routes and scrape settings of our own are in config/.
+fullnameOverride: monitoring
+
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    retentionSize: 8GB
+    # Pick up rules and monitors from every namespace, not only from this chart
+    ruleSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: { requests: { storage: 10Gi } }
+    resources:
+      requests: { cpu: 200m, memory: 768Mi }
+      limits: { memory: 2Gi }
+
+grafana:
+  # Created by hand, see README
+  admin:
+    existingSecret: grafana-admin
+  grafana.ini:
+    server:
+      root_url: https://grafana.__DOMAIN__
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      uid: loki
+      access: proxy
+      url: http://loki.logging.svc.cluster.local:3100
+  # All dashboards are in dashboards/. A ConfigMap's grafana_folder annotation is its folder in Grafana.
+  defaultDashboardsEnabled: false
+  sidecar:
+    dashboards:
+      folderAnnotation: grafana_folder
+      provider:
+        foldersFromFilesStructure: true
+  # shortcut: no disk, so dashboards made in the UI are lost on restart; keep them in Git
+  persistence:
+    enabled: false
+
+# The Kubernetes dashboards count objects with the *_labels metrics, which exist only for the kinds listed here
+kube-state-metrics:
+  metricLabelsAllowlist:
+    - namespaces=[project]
+    - deployments=[app.kubernetes.io/part-of]
+    - statefulsets=[app.kubernetes.io/part-of]
+    - daemonsets=[app.kubernetes.io/part-of]
+    - horizontalpodautoscalers=[app.kubernetes.io/part-of]
+    - networkpolicies=[app.kubernetes.io/part-of]
+
+# EKS runs these and does not expose their metrics
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeEtcd: { enabled: false }
+
+# Alertmanager routing and alert curation, layered over monitoring-values.yml.
+# Overlays that set route.routes or receivers must restate them (Helm replaces lists).
+
+alertmanager:
+  # Alerts go nowhere for now: they are only visible in Alertmanager's own UI. Email (Amazon SNS) and
+  # Slack are prepared below as comments; docs/alert-notifications.md says how to turn each one on.
+  #
+  # Email: the IAM role that may publish to the SNS topic
+  # serviceAccount:
+  #   annotations:
+  #     eks.amazonaws.com/role-arn: <role_arn>
+  #
+  # Slack: the Secret with the webhook address, mounted under /etc/alertmanager/secrets/
+  # alertmanagerSpec:
+  #   secrets: [alertmanager-slack]
+  config:
+    route:
+      group_by: ["alertname", "namespace"]
+      group_wait: 1m
+      group_interval: 10m
+      repeat_interval: 12h
+      # 'null' sends nothing. To be notified, change it to: notify
+      receiver: 'null'
+      routes:
+        - receiver: 'null'
+          matchers:
+            - severity =~ "none|info"
+    inhibit_rules:
+      # first three restate the chart defaults, which `config` drops
+      - source_matchers: [severity = "critical"]
+        target_matchers: [severity =~ "warning|info"]
+        equal: [namespace, alertname]
+      - source_matchers: [severity = "warning"]
+        target_matchers: [severity = "info"]
+        equal: [namespace, alertname]
+      - source_matchers: [alertname = "InfoInhibitor"]
+        target_matchers: [severity = "info"]
+        equal: [namespace]
+      - source_matchers: [alertname = "DeploymentFullyDown"]
+        target_matchers: [alertname = "DeploymentDegraded"]
+        equal: [namespace, deployment]
+      - source_matchers: [alertname = "StatefulSetFullyUnavailable"]
+        target_matchers: [alertname = "StatefulSetReplicasNotReady"]
+        equal: [namespace, statefulset]
+      - source_matchers: [alertname = "ArgoCDAppSyncFailed"]
+        target_matchers: [alertname = "ArgoCDAppDegraded"]
+        equal: [name, project]
+    receivers:
+      - name: 'null'
+      # - name: notify
+      #   # Email
+      #   sns_configs:
+      #     - topic_arn: <topic_arn>
+      #       sigv4: { region: <region> }
+      #       # SNS refuses subjects over 100 characters, which the default can exceed
+      #       subject: '[{{ .Status | toUpper }}] {{ .GroupLabels.alertname }}'
+      #       message: |-
+      #         {{ range .Alerts }}{{ .Status | toUpper }}: {{ .Annotations.summary }}
+      #         {{ .Annotations.description }}
+      #         What to do: {{ .Annotations.runbook_url }}
+      #
+      #         {{ end }}
+      #   # Slack
+      #   slack_configs:
+      #     - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/webhook-url
+      #       channel: '#alerts'
+      #       send_resolved: true
+      #       title: '[{{ .Status | toUpper }}] {{ .GroupLabels.alertname }}'
+      #       text: |-
+      #         {{ range .Alerts }}*{{ .Annotations.summary }}*
+      #         {{ .Annotations.description }}
+      #         {{ with .Annotations.runbook_url }}<{{ . }}|What to do>{{ end }}
+      #         {{ end }}
+
+# `rules` gates whole groups; `disabled` only filters inside enabled groups.
+# Remaining groups also hold recording rules that dashboards use.
+defaultRules:
+  create: true
+  rules:
+    prometheusOperator: false
+    configReloaders: false
+    # EKS owns the control plane
+    kubeApiserverSlos: false
+    kubeApiserverBurnrate: false
+    kubeApiserverHistogram: false
+    etcd: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false
+    network: false
+    windows: false
+  disabled:
+    # replaced by platform/monitoring/config/
+    KubeDeploymentReplicasMismatch: true
+    KubeDeploymentRolloutStuck: true
+    KubeStatefulSetReplicasMismatch: true
+    CPUThrottlingHigh: true
+    # always firing at this cluster size
+    KubeCPUOvercommit: true
+    KubeMemoryOvercommit: true
+    KubeCPUQuotaOvercommit: true
+    KubeMemoryQuotaOvercommit: true
+    # managed by EKS
+    KubeClientCertificateExpiration: true
+    KubeletClientCertificateExpiration: true
+    KubeletServerCertificateExpiration: true
+    KubeletClientCertificateRenewalErrors: true
+    KubeletServerCertificateRenewalErrors: true
+    KubeVersionMismatch: true
+    # not applicable on EBS-backed EC2
+    NodeRAIDDegraded: true
+    NodeRAIDDiskFailure: true
+    NodeBondingDegraded: true
+    NodeTextFileCollectorScrapeError: true
+    NodeNetworkReceiveErrs: true
+    NodeNetworkTransmitErrs: true
+    NodeClockSkewDetected: true
+    NodeClockNotSynchronising: true
+    # no remote_write
+    PrometheusRemoteStorageFailures: true
+    PrometheusRemoteWriteBehind: true
+    PrometheusRemoteWriteDesiredShards: true
+    # tuning telemetry, not conditions
+    PrometheusDuplicateTimestamps: true
+    PrometheusOutOfOrderTimestamps: true
+    PrometheusLabelLimitHit: true
+    PrometheusTargetLimitHit: true
+    PrometheusScrapeBodySizeLimitHit: true
+    PrometheusScrapeSampleLimitHit: true
+    PrometheusHighQueryLoad: true
+    PrometheusTargetSyncFailure: true
+    PrometheusSDRefreshFailure: true
+    PrometheusKubernetesListWatchFailures: true
+    PrometheusNotificationQueueRunningFull: true
+    PrometheusErrorSendingAlertsToSomeAlertmanagers: true
+    # single replica / shard
+    AlertmanagerClusterFailedPeers: true
+    AlertmanagerMembersInconsistent: true
+    AlertmanagerClusterCrashlooping: true
+    AlertmanagerClusterFailedToSendAlerts: true
+    KubeStateMetricsShardingMismatch: true
+    KubeStateMetricsShardsMissing: true

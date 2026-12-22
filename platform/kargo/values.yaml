@@ -1,0 +1,17 @@
+api:
+  host: kargo.__DOMAIN__
+  # Holds the admin password hash and token key; created by hand, see README
+  secret:
+    name: kargo-admin
+  # Credentials are created with kubectl, so the API needs no access to Secrets
+  secretManagementEnabled: false
+  # The shared load balancer ends TLS
+  tls:
+    enabled: false
+    terminatedUpstream: true
+  argocd:
+    urls:
+      "": https://argocd.__DOMAIN__
+controller:
+  serviceAccount:
+    iamRole: arn:aws:iam::__AWS_ACCOUNT_ID__:role/__PLATFORM_NAME__-registry-kargo

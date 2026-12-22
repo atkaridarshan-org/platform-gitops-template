@@ -1,0 +1,36 @@
+# Exceptions to the namespace's default deny.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backstage-from-load-balancer
+  namespace: platform-prod
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: backstage
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        # the public subnets, where the load balancer lives (modules/network in terraform-aws-platform)
+        - ipBlock: { cidr: 10.0.48.0/24 }
+        - ipBlock: { cidr: 10.0.49.0/24 }
+      ports:
+        - port: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-backstage
+  namespace: platform-prod
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: backstage-postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: backstage
+      ports:
+        - port: 5432

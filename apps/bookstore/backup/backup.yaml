@@ -1,0 +1,96 @@
+# Nightly backup of the prod database to S3. Other environments hold test data only.
+# How to restore: docs/restore-database.md
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: bookstore-mongodb-backup
+  namespace: bookstore-prod
+  annotations:
+    # may only add files under bookstore-mongodb/ in the backup bucket (terraform/gitops-roles.tf)
+    eks.amazonaws.com/role-arn: arn:aws:iam::__AWS_ACCOUNT_ID__:role/__PLATFORM_NAME__-backup-bookstore-mongodb
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: bookstore-mongodb-backup
+  namespace: bookstore-prod
+  labels:
+    app.kubernetes.io/name: bookstore-mongodb-backup
+    app.kubernetes.io/part-of: bookstore
+spec:
+  schedule: "30 20 * * *" # UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: bookstore-mongodb-backup
+            app.kubernetes.io/part-of: bookstore
+        spec:
+          restartPolicy: Never
+          serviceAccountName: bookstore-mongodb-backup
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            seccompProfile: { type: RuntimeDefault }
+          # Dump first, upload second: a failed dump never becomes a backup
+          initContainers:
+            - name: dump
+              image: mongo:7.0.50-jammy
+              command: [sh, -c, 'mongodump --uri="$MONGODB_URL" --gzip --archive=/backup/archive.gz']
+              env:
+                - name: MONGODB_URL
+                  valueFrom: { secretKeyRef: { name: bookstore-backend-db, key: mongoDBURL } }
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 256Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: { drop: [ALL] }
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+          containers:
+            - name: upload
+              image: amazon/aws-cli:2.44.6
+              command:
+                - sh
+                - -c
+                - aws s3 cp --no-progress /backup/archive.gz "s3://__PLATFORM_NAME__-backups-__AWS_ACCOUNT_ID__/bookstore-mongodb/$(date -u +%Y-%m-%dT%H%M%SZ).archive.gz"
+              env:
+                - { name: HOME, value: /tmp }
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 256Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: { drop: [ALL] }
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+          volumes:
+            - name: backup
+              emptyDir: { sizeLimit: 2Gi }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mongodb-from-backup
+  namespace: bookstore-prod
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: bookstore-mongodb
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: bookstore-mongodb-backup
+      ports:
+        - port: 27017

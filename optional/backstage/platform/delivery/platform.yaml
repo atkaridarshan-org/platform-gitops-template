@@ -1,0 +1,62 @@
+# Services the platform team runs for everyone. They have one environment, prod.
+# Every merge to main in the developer portal's repo opens a pull request here; merging it deploys.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Project
+metadata:
+  name: platform
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: ProjectConfig
+metadata:
+  name: platform
+  namespace: platform
+spec:
+  promotionPolicies:
+    # automatic up to opening the pull request; merging it is the approval
+    - stageSelector: { name: backstage-prod }
+      autoPromotionEnabled: true
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  name: backstage-builds
+  namespace: platform
+spec:
+  subscriptions:
+    - image:
+        repoURL: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/backstage
+        imageSelectionStrategy: NewestBuild
+        allowTagsRegexes: ["^main-[0-9a-f]+$"]
+        platform: linux/amd64
+        discoveryLimit: 5
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: backstage-prod
+  namespace: platform
+spec:
+  requestedFreight:
+    - origin:
+        kind: Warehouse
+        name: backstage-builds
+      sources:
+        direct: true
+  promotionTemplate:
+    spec:
+      vars:
+        - name: service
+          value: backstage
+        - name: environment
+          value: prod
+        - name: image
+          value: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/backstage
+        - name: pullRequest
+          value: "true"
+        - name: evidence
+          value: The portal has no staging. Its tests passed on main, and the image is signed.
+      steps:
+        - as: promote
+          task:
+            kind: ClusterPromotionTask
+            name: promote-service

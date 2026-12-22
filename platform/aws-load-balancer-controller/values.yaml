@@ -1,0 +1,20 @@
+clusterName: __PLATFORM_NAME__
+region: __AWS_REGION__
+vpcId: __VPC_ID__
+serviceAccount:
+  name: aws-load-balancer-controller
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::__AWS_ACCOUNT_ID__:role/__PLATFORM_NAME__-lb-controller
+# Send traffic straight to pods; Services stay ClusterIP
+defaultTargetType: ip
+# The chart would otherwise generate a new webhook certificate on every Argo CD sync
+enableCertManager: true
+# Only the Gateway creates load balancers, so other Services never depend on this webhook
+enableServiceMutatorWebhook: false
+# Not used, and their APIs are not permitted
+enableShield: false
+enableWaf: false
+enableWafv2: false
+resources:
+  requests: { cpu: 50m, memory: 128Mi }
+  limits: { memory: 256Mi }

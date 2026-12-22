@@ -1,0 +1,33 @@
+# Services the platform team runs for everyone, such as the developer portal.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-prod
+  labels:
+    project: platform
+    environment: prod
+    pod-security.kubernetes.io/enforce: restricted
+    # New pods are ready only once the load balancer can reach them
+    elbv2.k8s.aws/pod-readiness-gate-inject: enabled
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: compute
+  namespace: platform-prod
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 3Gi
+    limits.memory: 6Gi
+    persistentvolumeclaims: "3"
+---
+# Nothing may connect to pods here unless a policy in platform/backstage allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: platform-prod
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]

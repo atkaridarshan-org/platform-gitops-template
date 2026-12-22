@@ -1,0 +1,269 @@
+# How the Bookstore backend and frontend, which are released together, and their Helm chart move between environments (see the README).
+#   main-* builds  -> dev, automatically
+#   X.Y.Z releases -> staging, automatically -> prod, through a reviewed pull request
+#   chart releases -> dev -> staging, automatically -> prod, through a reviewed pull request
+# Images and charts move separately, so a chart change never holds up a release.
+# Kept here, not in apps/bookstore, because a Kargo Project is a cluster-wide resource.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Project
+metadata:
+  name: bookstore
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: ProjectConfig
+metadata:
+  name: bookstore
+  namespace: bookstore
+spec:
+  promotionPolicies:
+    - stageSelector: { name: dev }
+      autoPromotionEnabled: true
+    - stageSelector: { name: staging }
+      autoPromotionEnabled: true
+    # automatic up to opening the pull request; merging it is the approval
+    - stageSelector: { name: prod }
+      autoPromotionEnabled: true
+    # services with a pipeline of their own: <service>-<environment>
+    - stageSelector: { name: "glob:bookstore-*" }
+      autoPromotionEnabled: true
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  name: builds
+  namespace: bookstore
+spec:
+  subscriptions:
+    - image:
+        repoURL: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/bookstore-backend
+        imageSelectionStrategy: NewestBuild
+        allowTagsRegexes: ["^main-[0-9a-f]+$"]
+        platform: linux/amd64
+        discoveryLimit: 5
+    - image:
+        repoURL: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/bookstore-frontend
+        imageSelectionStrategy: NewestBuild
+        allowTagsRegexes: ["^main-[0-9a-f]+$"]
+        platform: linux/amd64
+        discoveryLimit: 5
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  name: releases
+  namespace: bookstore
+spec:
+  subscriptions:
+    - image:
+        repoURL: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/bookstore-backend
+        imageSelectionStrategy: SemVer
+        constraint: ">=1.0.0"
+        platform: linux/amd64
+        discoveryLimit: 5
+    - image:
+        repoURL: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/bookstore-frontend
+        imageSelectionStrategy: SemVer
+        constraint: ">=1.0.0"
+        platform: linux/amd64
+        discoveryLimit: 5
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  name: charts
+  namespace: bookstore
+spec:
+  subscriptions:
+    - git:
+        repoURL: https://github.com/atkaridarshan-org/helm-charts.git
+        # Kargo's SemVer strategy does not read tags with a chart name in front
+        commitSelectionStrategy: NewestTag
+        allowTagsRegexes: ['^service-\d+\.\d+\.\d+$']
+        discoveryLimit: 5
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: PromotionTask
+metadata:
+  name: promote
+  namespace: bookstore
+spec:
+  vars:
+    - name: pullRequest
+    - name: repoURL
+      value: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
+    - name: backend
+      value: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/bookstore-backend
+    - name: frontend
+      value: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/bookstore-frontend
+    - name: charts
+      value: https://github.com/atkaridarshan-org/helm-charts.git
+  steps:
+    # retries: on a new cluster, credentials and Applications can appear shortly after the first promotion starts
+    - uses: git-clone
+      retry: { errorThreshold: 10 }
+      config:
+        repoURL: ${{ vars.repoURL }}
+        checkout:
+          - branch: main
+            path: ./repo
+    # On a new cluster the images or the chart arrive first, and the other is still missing
+    - uses: yaml-update
+      if: ${{ imageFrom(vars.backend) != nil }}
+      config:
+        path: ./repo/apps/bookstore/${{ ctx.stage }}/bookstore-backend/values.yaml
+        updates:
+          - key: image.tag
+            value: ${{ imageFrom(vars.backend).Tag }}
+    - uses: yaml-update
+      if: ${{ imageFrom(vars.frontend) != nil }}
+      config:
+        path: ./repo/apps/bookstore/${{ ctx.stage }}/bookstore-frontend/values.yaml
+        updates:
+          - key: image.tag
+            value: ${{ imageFrom(vars.frontend).Tag }}
+    - uses: yaml-update
+      if: ${{ commitFrom(vars.charts) != nil }}
+      config:
+        path: ./repo/apps/bookstore/${{ ctx.stage }}/bookstore-backend/config.yaml
+        updates:
+          - key: chartRelease
+            value: ${{ commitFrom(vars.charts).Tag }}
+    - uses: yaml-update
+      if: ${{ commitFrom(vars.charts) != nil }}
+      config:
+        path: ./repo/apps/bookstore/${{ ctx.stage }}/bookstore-frontend/config.yaml
+        updates:
+          - key: chartRelease
+            value: ${{ commitFrom(vars.charts).Tag }}
+    - uses: git-commit
+      config:
+        path: ./repo
+        message: "chore(bookstore): deploy backend ${{ imageFrom(vars.backend)?.Tag }}, frontend ${{ imageFrom(vars.frontend)?.Tag }} and chart ${{ commitFrom(vars.charts)?.Tag }} to ${{ ctx.stage }}"
+    - uses: git-push
+      if: ${{ vars.pullRequest == 'false' }}
+      config:
+        path: ./repo
+        targetBranch: main
+    - uses: git-push
+      as: push-branch
+      if: ${{ vars.pullRequest == 'true' }}
+      config:
+        path: ./repo
+        generateTargetBranch: true
+    - uses: git-open-pr
+      as: open-pr
+      if: ${{ vars.pullRequest == 'true' }}
+      config:
+        repoURL: ${{ vars.repoURL }}
+        provider: github
+        sourceBranch: ${{ task.outputs['push-branch'].branch }}
+        targetBranch: main
+        title: "chore(bookstore): deploy backend ${{ imageFrom(vars.backend)?.Tag }}, frontend ${{ imageFrom(vars.frontend)?.Tag }} and chart ${{ commitFrom(vars.charts)?.Tag }} to ${{ ctx.stage }}"
+        description: Merging this deploys to ${{ ctx.stage }}. These images and this chart already ran in staging.
+    # skipped when the environment already runs these versions, so there is nothing to merge
+    - uses: git-wait-for-pr
+      if: ${{ vars.pullRequest == 'true' && status('open-pr') != 'Skipped' }}
+      config:
+        repoURL: ${{ vars.repoURL }}
+        provider: github
+        prNumber: ${{ task.outputs['open-pr'].pr.id }}
+    # syncs now instead of waiting for the next poll, and succeeds only once both are healthy
+    # The ApplicationSet reads a new chartRelease a few minutes late, so wait until the chart itself is applied
+    - uses: argocd-update
+      retry: { errorThreshold: 10, timeout: 15m }
+      config:
+        apps:
+          - name: bookstore-backend-${{ ctx.stage }}
+            sources:
+              - repoURL: ${{ vars.charts }}
+                desiredRevision: ${{ commitFrom(vars.charts)?.ID ?? "" }}
+                updateTargetRevision: false
+          - name: bookstore-frontend-${{ ctx.stage }}
+            sources:
+              - repoURL: ${{ vars.charts }}
+                desiredRevision: ${{ commitFrom(vars.charts)?.ID ?? "" }}
+                updateTargetRevision: false
+---
+# Every merge to main in either app repo, and every chart release
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: dev
+  namespace: bookstore
+spec:
+  requestedFreight:
+    - origin:
+        kind: Warehouse
+        name: builds
+      sources:
+        direct: true
+    - origin:
+        kind: Warehouse
+        name: charts
+      sources:
+        direct: true
+  promotionTemplate:
+    spec:
+      vars:
+        - name: pullRequest
+          value: "false"
+      steps:
+        - as: promote
+          task:
+            name: promote
+---
+# Every X.Y.Z release of either service, and charts that ran in dev
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: staging
+  namespace: bookstore
+spec:
+  requestedFreight:
+    - origin:
+        kind: Warehouse
+        name: releases
+      sources:
+        direct: true
+    - origin:
+        kind: Warehouse
+        name: charts
+      sources:
+        stages: [dev]
+  promotionTemplate:
+    spec:
+      vars:
+        - name: pullRequest
+          value: "false"
+      steps:
+        - as: promote
+          task:
+            name: promote
+---
+# The images and the chart staging runs, once their pull request is merged
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: prod
+  namespace: bookstore
+spec:
+  requestedFreight:
+    - origin:
+        kind: Warehouse
+        name: releases
+      sources:
+        stages: [staging]
+    - origin:
+        kind: Warehouse
+        name: charts
+      sources:
+        stages: [staging]
+  promotionTemplate:
+    spec:
+      vars:
+        - name: pullRequest
+          value: "true"
+      steps:
+        - as: promote
+          task:
+            name: promote

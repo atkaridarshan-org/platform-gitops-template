@@ -1,0 +1,13 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions: {}
+
+jobs:
+  release:
+    uses: atkaridarshan-org/ci-workflows/.github/workflows/github-release.yml@v2
+    permissions:
+      contents: write

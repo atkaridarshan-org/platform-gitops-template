@@ -1,0 +1,35 @@
+partOf: platform
+image:
+  repository: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__/backstage
+  tag: main-759f93d
+containerPort: 7007
+env:
+  BASE_URL: https://backstage.__DOMAIN__
+  ARGOCD_URL: https://argocd.__DOMAIN__
+  IMAGE_REGISTRY: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/__PLATFORM_NAME__
+  PLATFORM_DOMAIN: __DOMAIN__
+  POSTGRES_HOST: backstage-postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_USER: backstage
+envFrom:
+  - secretRef:
+      name: backstage
+# Reads pod status for the portal; its rights are in platform/backstage/rbac.yaml
+serviceAccount:
+  automountToken: true
+resources:
+  requests: { cpu: 200m, memory: 512Mi }
+  limits: { memory: 1Gi }
+livenessProbe:
+  httpGet: { path: /.backstage/health/v1/liveness, port: http }
+  # migrations run on the first start
+  initialDelaySeconds: 90
+  periodSeconds: 15
+readinessProbe:
+  httpGet: { path: /.backstage/health/v1/readiness, port: http }
+  periodSeconds: 10
+route:
+  enabled: true
+  gateway: { name: platform-gateway, namespace: gateway }
+  hostnames: [backstage.__DOMAIN__]
+  pathPrefix: /

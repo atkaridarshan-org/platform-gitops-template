@@ -1,0 +1,19 @@
+provider:
+  name: aws
+serviceAccount:
+  name: external-dns
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::__AWS_ACCOUNT_ID__:role/__PLATFORM_NAME__-external-dns
+env:
+  - name: AWS_DEFAULT_REGION
+    value: __AWS_REGION__
+sources: [gateway-httproute]
+domainFilters: [__DOMAIN__]
+# The hosted zone is the parent of the platform domain; without this it is ignored
+extraArgs: [--aws-zone-match-parent]
+# Also removes records whose route is gone. It only touches records marked with its own owner ID.
+policy: sync
+txtOwnerId: __PLATFORM_NAME__
+resources:
+  requests: { cpu: 20m, memory: 64Mi }
+  limits: { memory: 128Mi }

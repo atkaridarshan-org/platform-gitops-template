@@ -1,0 +1,19 @@
+# Metrics of every Argo CD component, for our alerts and the Argo CD dashboard
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: argocd
+  namespace: argocd
+spec:
+  selector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [argocd-application-controller, argocd-applicationset-controller, argocd-repo-server, argocd-server]
+  podMetricsEndpoints:
+    - port: metrics
+      relabelings:
+        # the job names the dashboard expects
+        - sourceLabels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+          targetLabel: job
+          replacement: $1-metrics

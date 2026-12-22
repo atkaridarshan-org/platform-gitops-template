@@ -1,0 +1,99 @@
+# Created by the platform, so projects cannot change their own quota, isolation or pod security level.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bookstore-dev
+  labels:
+    project: bookstore
+    environment: dev
+    pod-security.kubernetes.io/enforce: restricted
+    # New pods are ready only once the load balancer can reach them
+    elbv2.k8s.aws/pod-readiness-gate-inject: enabled
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: compute
+  namespace: bookstore-dev
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 3Gi
+    limits.memory: 6Gi
+    persistentvolumeclaims: "3"
+---
+# Nothing may connect to pods here unless a policy in apps/bookstore allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: bookstore-dev
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bookstore-staging
+  labels:
+    project: bookstore
+    environment: staging
+    pod-security.kubernetes.io/enforce: restricted
+    # New pods are ready only once the load balancer can reach them
+    elbv2.k8s.aws/pod-readiness-gate-inject: enabled
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: compute
+  namespace: bookstore-staging
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 3Gi
+    limits.memory: 6Gi
+    persistentvolumeclaims: "3"
+---
+# Nothing may connect to pods here unless a policy in apps/bookstore allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: bookstore-staging
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bookstore-prod
+  labels:
+    project: bookstore
+    environment: prod
+    pod-security.kubernetes.io/enforce: restricted
+    # New pods are ready only once the load balancer can reach them
+    elbv2.k8s.aws/pod-readiness-gate-inject: enabled
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: compute
+  namespace: bookstore-prod
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 3Gi
+    limits.memory: 6Gi
+    persistentvolumeclaims: "3"
+---
+# Nothing may connect to pods here unless a policy in apps/bookstore allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: bookstore-prod
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]

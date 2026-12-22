@@ -1,0 +1,19 @@
+awsRegion: __AWS_REGION__
+autoDiscovery:
+  clusterName: __PLATFORM_NAME__
+# Must match the cluster's Kubernetes minor version
+image:
+  tag: v1.36.2
+rbac:
+  serviceAccount:
+    name: cluster-autoscaler
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::__AWS_ACCOUNT_ID__:role/__PLATFORM_NAME__-cluster-autoscaler
+extraArgs:
+  # logs scaling decisions; the chart's 4 also logs every check, every 10 seconds
+  v: 2
+  balance-similar-node-groups: true
+  skip-nodes-with-system-pods: false
+resources:
+  requests: { cpu: 50m, memory: 128Mi }
+  limits: { memory: 512Mi }
