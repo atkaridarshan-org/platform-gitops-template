@@ -1,10 +1,19 @@
 # Platform GitOps
 
-> **This is a template.** Create your own private repo from it with **Use this template**, then follow [Set it up](docs/setup.md). It installs a complete platform on an EKS cluster made with [terraform-aws-platform](https://github.com/atkaridarshan-org/terraform-aws-platform). Status: v0.x, not yet built from start to end in a clean AWS account; [Set it up](docs/setup.md#what-has-been-tested) says what was tested.
+> **This is a template.** Create your own private repo from it with **Use this template**, then follow [Set it up](docs/setup.md). It installs a complete platform on EKS clusters made with [terraform-aws-platform](https://github.com/atkaridarshan-org/terraform-aws-platform). Status: v0.x, not yet built from start to end in a clean AWS account; [Set it up](docs/setup.md#what-has-been-tested) says what was tested.
 
-What runs in the cluster, and in which version. Argo CD applies whatever is on `main`; nobody deploys with `kubectl` or `helm` by hand.
+What runs in the clusters, and in which version. Argo CD applies whatever is on `main`; nobody deploys with `kubectl` or `helm` by hand.
 
 Owned by `platform-team`; each project's team also owns its own folder under `apps/`.
+
+## The clusters
+
+| Cluster | Runs | Address |
+|---|---|---|
+| `nonprod` | dev, staging, and Kargo, which moves versions between all environments | `<app>.<non-prod domain>` |
+| `prod` | prod, and nothing else | `<app>.<prod domain>` |
+
+Each has its own Argo CD, gateway, monitoring and logs, ideally in its own AWS account. Both run images from one registry, in prod's account, so prod gets exactly the image that staging tested. [ADR 0006](docs/adr/0006-one-argo-cd-per-cluster.md) says why. To save money, [one cluster can run everything](docs/setup.md#one-cluster-instead-of-two).
 
 ## What is here
 
@@ -16,7 +25,7 @@ Owned by `platform-team`; each project's team also owns its own folder under `ap
 | `apps/<project>/<environment>/<service>/` | One service in one environment: `config.yaml` pins the chart release, `values.yaml` configures it |
 | `apps/bookstore/mongodb/` | Bookstore's database and network rules, the same in every environment |
 | `optional/backstage/` | The developer portal, not installed until you [turn it on](docs/backstage.md) |
-| `terraform/gitops-roles.tf` | The AWS roles that the parts above need, to copy into your Terraform repo |
+| `terraform/gitops-roles.tf` | The AWS roles of the backup jobs, to copy into your Terraform repo |
 | `scripts/validate.sh` | Checks all of the above; CI runs it on every pull request |
 
 ## How it fits together
@@ -24,11 +33,11 @@ Owned by `platform-team`; each project's team also owns its own folder under `ap
 ```mermaid
 flowchart LR
   tf[Terraform] -->|creates| aws[AWS: network, EKS, ECR, S3]
-  tf -->|installs| argocd[Argo CD]
+  tf -->|installs| argocd[Argo CD, one per cluster]
   repo[This repo] -->|clusters/, platform/, apps/| argocd
   chart[helm-charts] -->|release tag| argocd
-  ci[Service CI] -->|signed image| ecr[(ECR)]
-  ecr --> kargo[Kargo]
+  ci[Service CI] -->|signed image| ecr[(ECR, in prod's account)]
+  ecr --> kargo[Kargo, in non-prod]
   chart --> kargo
   kargo -->|commit or pull request| repo
   argocd --> addons[Add-ons]
@@ -58,7 +67,7 @@ Argo CD lists one Application per service and environment. Open one to see the r
 
 ## How traffic arrives
 
-One load balancer serves every project. The Gateway (`clusters/<cluster>/gateway/`) ends HTTPS with a wildcard certificate and redirects HTTP. A service gets a hostname by setting `route` in its values; ExternalDNS then creates the DNS record. Only namespaces listed on the Gateway may attach routes.
+Each cluster has one load balancer for all projects. The Gateway (`clusters/<cluster>/gateway/`) ends HTTPS with a wildcard certificate and redirects HTTP. A service gets a hostname by setting `route` in its values; ExternalDNS then creates the DNS record. Only namespaces listed on the Gateway may attach routes.
 
 ## Which images may run
 
@@ -66,7 +75,7 @@ One load balancer serves every project. The Gateway (`clusters/<cluster>/gateway
 
 ## Monitoring
 
-Prometheus collects metrics from the cluster and Argo CD, and Grafana shows them at `grafana.<domain>`. Start with the Platform health and Service overview dashboards; [their README](platform/monitoring/dashboards/README.md) lists them all and says how to add one. Our own alerts are in `platform/monitoring/config/`, and [alert-runbooks.md](docs/alert-runbooks.md) says what to do about each one.
+Prometheus collects metrics from the cluster and Argo CD, and Grafana shows them at `grafana.<domain>` of each cluster. Start with the Platform health and Service overview dashboards; [their README](platform/monitoring/dashboards/README.md) lists them all and says how to add one. Our own alerts are in `platform/monitoring/config/`, and [alert-runbooks.md](docs/alert-runbooks.md) says what to do about each one.
 
 Alerts go nowhere for now: they are only visible in Alertmanager's own UI. Email and Slack are prepared as comments; [alert-notifications.md](docs/alert-notifications.md) says how to turn them on.
 
@@ -88,9 +97,9 @@ Bookstore's prod database is dumped to S3 every night and kept for 30 days. See 
 
 | Address | Use it to |
 |---|---|
-| `argocd.<domain>` | See whether each Application is in sync and healthy, and why not |
-| `kargo.<domain>` | See which image version each environment runs, and what is waiting |
-| `grafana.<domain>` | Read metrics and logs |
+| `argocd.<domain>`, in each cluster | See whether each Application is in sync and healthy, and why not |
+| `kargo.<non-prod domain>` | See which image version each environment runs, and what is waiting |
+| `grafana.<domain>`, in each cluster | Read metrics and logs |
 
 ## Common tasks
 
@@ -108,18 +117,18 @@ Bookstore's prod database is dumped to S3 every night and kept for 30 days. See 
 
 Never in this repo. An administrator creates them with `kubectl`, and keeps the values in a password manager, because a new cluster starts without them:
 
-| Namespace | Secret | Keys |
-|---|---|---|
-| `argocd` | `platform-gitops-repo`, labelled `argocd.argoproj.io/secret-type: repository` | `type`, `url`, `githubAppID`, `githubAppInstallationID`, `githubAppPrivateKey` |
-| `bookstore-<environment>` | `bookstore-mongodb` | `root-password`, `app-password` |
-| `bookstore-<environment>` | `bookstore-backend-db` | `mongoDBURL` |
-| `monitoring` | `grafana-admin` | `admin-user`, `admin-password` |
-| `kargo` | `kargo-admin` | `ADMIN_ACCOUNT_PASSWORD_HASH` (bcrypt), `ADMIN_ACCOUNT_TOKEN_SIGNING_KEY` |
-| `bookstore` | `platform-gitops`, labelled `kargo.akuity.io/cred-type: git` | `repoURL`, `githubAppID`, `githubAppInstallationID`, `githubAppPrivateKey` |
+| Cluster | Namespace | Secret | Keys |
+|---|---|---|---|
+| Both | `argocd` | `platform-gitops-repo`, labelled `argocd.argoproj.io/secret-type: repository` | `type`, `url`, `githubAppID`, `githubAppInstallationID`, `githubAppPrivateKey` |
+| Where the environment runs | `bookstore-<environment>` | `bookstore-mongodb` | `root-password`, `app-password` |
+| Where the environment runs | `bookstore-<environment>` | `bookstore-backend-db` | `mongoDBURL` |
+| Both | `monitoring` | `grafana-admin` | `admin-user`, `admin-password` |
+| Non-prod | `kargo` | `kargo-admin` | `ADMIN_ACCOUNT_PASSWORD_HASH` (bcrypt), `ADMIN_ACCOUNT_TOKEN_SIGNING_KEY` |
+| Non-prod | `bookstore` | `platform-gitops`, labelled `kargo.akuity.io/cred-type: git` | `repoURL`, `githubAppID`, `githubAppInstallationID`, `githubAppPrivateKey` |
 
 The `platform-gitops-repo` and `platform-gitops` Secrets hold GitHub App credentials. [GitHub Apps](docs/github-apps.md) says how to create the Apps, which permissions they need, and how to store and replace their keys.
 
-Bookstore, once per environment:
+`kubectl` talks to one cluster at a time, so check `kubectl config current-context` first. Bookstore, once per environment:
 
 ```bash
 ns=bookstore-dev
@@ -152,6 +161,7 @@ This is a starting point. For real use, keep the values in AWS Secrets Manager a
 | Metrics and logs in the cluster | [ADR 0003](docs/adr/0003-metrics-and-logs-in-the-cluster.md) |
 | Nightly database dumps | [ADR 0004](docs/adr/0004-nightly-database-dumps.md) |
 | Tokens and a script instead of values that Argo CD fills in | [ADR 0005](docs/adr/0005-settings-filled-in-once.md) |
+| Separate clusters, each with its own Argo CD, and Kargo only in non-prod | [ADR 0006](docs/adr/0006-one-argo-cd-per-cluster.md) |
 
 How releases move from dev to prod is explained in [this decision](https://github.com/atkaridarshan-org/.github/blob/main/docs/adr/0006-environment-promotion.md).
 

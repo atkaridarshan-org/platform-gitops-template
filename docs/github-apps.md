@@ -12,14 +12,14 @@ The platform reaches GitHub through GitHub Apps, one per tool. Two are needed fr
 
 GitHub adds Metadata: read to every App by itself.
 
-An App has its permissions on every repo it is installed on. That is why Argo CD and Kargo get one repo: a leaked Kargo key must not be able to push code to the others. The chart in `helm-charts` is public, so neither needs access to it. The portal needs all repositories, because it finds services by looking in each one and its templates create new ones.
+An App has its permissions on every repo it is installed on. That is why Argo CD and Kargo get one repo: a leaked Kargo key must not be able to push code to the others. It can still change this repo, including what prod runs, so treat it as a prod credential although it is stored in non-prod. The chart in `helm-charts` is public, so neither needs access to it. The portal needs all repositories, because it finds services by looking in each one and its templates create new ones.
 
 ## Create an App
 
 1. In the organization, open **Settings > Developer settings > GitHub Apps > New GitHub App**.
 2. Enter a name. It must be unique on all of GitHub and at most 34 characters. The homepage URL can be the organization's page.
 3. Under **Webhook**, turn off **Active**. Nothing here listens for webhooks.
-4. Only for the portal: set the **Callback URL** to `https://backstage.<domain>/api/auth/github/handler/frame`.
+4. Only for the portal: set the **Callback URL** to `https://backstage.<prod domain>/api/auth/github/handler/frame`.
 5. Choose the permissions from the table above and leave the rest at **No access**.
 6. Keep **Only on this account** and create the App.
 7. Write down the **App ID**. For the portal, also write down the **Client ID** and generate a **client secret**, which is shown once.
@@ -31,7 +31,7 @@ An App has its permissions on every repo it is installed on. That is why Argo CD
 
 Each command reads the key from the downloaded file, so the key never appears on screen. The namespaces must exist.
 
-Argo CD:
+Argo CD, in each cluster. Generate a private key for each, so that one can be replaced without the other:
 
 ```bash
 kubectl -n argocd create secret generic platform-gitops-repo \
@@ -43,7 +43,7 @@ kubectl -n argocd create secret generic platform-gitops-repo \
 kubectl -n argocd label secret platform-gitops-repo argocd.argoproj.io/secret-type=repository
 ```
 
-Kargo, once for each Kargo project (`bookstore`, and `platform` if you use the portal), because a Kargo project reads only its own namespace:
+Kargo, in non-prod, once for each Kargo project (`bookstore`, and `platform` if you use the portal), because a Kargo project reads only its own namespace:
 
 ```bash
 project=bookstore
@@ -77,9 +77,9 @@ Edit the permissions in the App's settings. GitHub then asks an organization own
 
 ## Replace a key
 
-Do this when a key may have leaked, or when someone who had it leaves. An App can have two keys, so nothing stops working in between.
+Do this when a key may have leaked, or when someone who had it leaves. An App can have more than one key, so nothing stops working in between.
 
-1. Generate a second private key in the App's settings.
+1. Generate another private key in the App's settings.
 2. Put it in the Secret. For Argo CD, and for Kargo in each of its project namespaces:
 
    ```bash

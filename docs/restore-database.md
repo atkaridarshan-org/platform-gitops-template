@@ -1,13 +1,13 @@
 # Back up and restore a database
 
-A CronJob dumps each database to S3 every night at 20:30 UTC. Backups are kept for 30 days. A lost disk therefore costs at most one day of changes.
+A CronJob dumps each database to S3 every night at 20:30 UTC. Backups are kept for 30 days. Both databases run in the prod cluster, so connect `kubectl` to it for everything below. A lost disk therefore costs at most one day of changes.
 
 | Database | CronJob | Folder in the bucket |
 |---|---|---|
 | Bookstore prod | `bookstore-prod/bookstore-mongodb-backup` | `bookstore-mongodb/` |
 | Developer portal, if installed | `platform-prod/backstage-postgres-backup` | `backstage-postgres/` |
 
-The jobs can only add files. To list or download backups, use your own AWS access. In your Terraform repo, `terraform -chdir=backups output -raw bucket` prints the bucket name.
+The jobs can only add files. To list or download backups, use your own AWS access. In prod's folder in your Terraform repo, `terraform -chdir=backups output -raw bucket` prints the bucket name.
 
 ## Run a backup now
 
