@@ -1,0 +1,88 @@
+# One Application for every apps/<project>/prod/<service>/config.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: services-prod
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
+  generators:
+    - git:
+        repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
+        revision: main
+        files:
+          - path: apps/*/prod/*/config.yaml
+  template:
+    metadata:
+      name: "{{ .path.basename }}-{{ index .path.segments 2 }}"
+      labels:
+        project: "{{ index .path.segments 1 }}"
+        environment: "{{ index .path.segments 2 }}"
+        # how the developer portal finds a service's Applications
+        backstage.io/kubernetes-id: "{{ .path.basename }}"
+      annotations:
+        # lets only the project's shared Kargo stage, or the service's own one, trigger a sync
+        kargo.akuity.io/authorized-stage: "{{ index .path.segments 1 }}:{{ index .path.segments 2 }},{{ index .path.segments 1 }}:{{ .path.basename }}-{{ index .path.segments 2 }}"
+    spec:
+      project: "{{ index .path.segments 1 }}"
+      sources:
+        - repoURL: https://github.com/atkaridarshan-org/helm-charts.git
+          path: charts/service
+          targetRevision: "{{ .chartRelease }}"
+          helm:
+            releaseName: "{{ .path.basename }}"
+            valueFiles: ["$values/{{ .path.path }}/values.yaml"]
+        - repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
+          targetRevision: main
+          ref: values
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{ index .path.segments 1 }}-{{ index .path.segments 2 }}"
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }
+        retry: { limit: 10, backoff: { duration: 15s, factor: 2, maxDuration: 3m } }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: bookstore-mongodb-prod
+  namespace: argocd
+  labels:
+    project: bookstore
+    environment: prod
+    # how the developer portal finds the database's Applications
+    backstage.io/kubernetes-id: bookstore-mongodb
+spec:
+  project: bookstore
+  source:
+    repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
+    path: apps/bookstore/mongodb
+    targetRevision: main
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: bookstore-prod
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    retry: { limit: 10, backoff: { duration: 15s, factor: 2, maxDuration: 3m } }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: bookstore-backup
+  namespace: argocd
+  labels:
+    project: bookstore
+    environment: prod
+spec:
+  project: bookstore
+  source:
+    repoURL: https://github.com/__GITHUB_ORG__/__GITOPS_REPO__.git
+    path: apps/bookstore/backup
+    targetRevision: main
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: bookstore-prod
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    retry: { limit: 10, backoff: { duration: 15s, factor: 2, maxDuration: 3m } }

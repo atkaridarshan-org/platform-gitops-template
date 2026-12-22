@@ -10,8 +10,9 @@ Owned by `platform-team`; each project's team also owns its own folder under `ap
 
 | Path | Holds |
 |---|---|
-| `bootstrap/` | What the root Application syncs: Argo CD projects, one Application per add-on, and the ApplicationSet that finds services |
-| `platform/<name>/` | Settings of each shared add-on, plus the gateway, storage class and project namespaces |
+| `clusters/<cluster>/bootstrap/` | What the cluster's root Application syncs: Argo CD projects, one Application per add-on with its version, and the ApplicationSets that find services |
+| `clusters/<cluster>/` | What belongs to that cluster only: its gateway and hostnames, project namespaces, and in `values/` its domain, network and AWS roles |
+| `platform/<name>/` | Settings of each add-on that every cluster shares, plus the storage class, image policy and Kargo's pipelines |
 | `apps/<project>/<environment>/<service>/` | One service in one environment: `config.yaml` pins the chart release, `values.yaml` configures it |
 | `apps/bookstore/mongodb/` | Bookstore's database and network rules, the same in every environment |
 | `optional/backstage/` | The developer portal, not installed until you [turn it on](docs/backstage.md) |
@@ -24,7 +25,7 @@ Owned by `platform-team`; each project's team also owns its own folder under `ap
 flowchart LR
   tf[Terraform] -->|creates| aws[AWS: network, EKS, ECR, S3]
   tf -->|installs| argocd[Argo CD]
-  repo[This repo] -->|bootstrap/, platform/, apps/| argocd
+  repo[This repo] -->|clusters/, platform/, apps/| argocd
   chart[helm-charts] -->|release tag| argocd
   ci[Service CI] -->|signed image| ecr[(ECR)]
   ecr --> kargo[Kargo]
@@ -57,7 +58,7 @@ Argo CD lists one Application per service and environment. Open one to see the r
 
 ## How traffic arrives
 
-One load balancer serves every project. The shared Gateway (`platform/gateway/`) ends HTTPS with a wildcard certificate and redirects HTTP. A service gets a hostname by setting `route` in its values; ExternalDNS then creates the DNS record. Only namespaces listed on the Gateway may attach routes.
+One load balancer serves every project. The Gateway (`clusters/<cluster>/gateway/`) ends HTTPS with a wildcard certificate and redirects HTTP. A service gets a hostname by setting `route` in its values; ExternalDNS then creates the DNS record. Only namespaces listed on the Gateway may attach routes.
 
 ## Which images may run
 

@@ -1,10 +1,4 @@
-clusterName: __PLATFORM_NAME__
-region: __AWS_REGION__
-vpcId: __VPC_ID__
-serviceAccount:
-  name: aws-load-balancer-controller
-  annotations:
-    eks.amazonaws.com/role-arn: arn:aws:iam::__AWS_ACCOUNT_ID__:role/__PLATFORM_NAME__-lb-controller
+# Shared by every cluster. The cluster's own values are in clusters/<cluster>/values/.
 # Send traffic straight to pods; Services stay ClusterIP
 defaultTargetType: ip
 # The chart would otherwise generate a new webhook certificate on every Argo CD sync

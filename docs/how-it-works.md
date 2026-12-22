@@ -8,10 +8,10 @@ What the parts of the platform are, how they reach each other, and where to look
 |---|---|---|
 | AWS | Network, EKS cluster, IAM roles, certificate, image repositories, backup bucket | Your Terraform repo, made from the example in [terraform-aws-platform](https://github.com/atkaridarshan-org/terraform-aws-platform) |
 | Argo CD | Argo CD and one root Application | Terraform, the `argocd` stack in the same repo |
-| Add-ons | Gateway, DNS, Kargo, Kyverno, Prometheus, Grafana, Loki and the rest | Argo CD, from `bootstrap/platform.yaml` and `platform/` |
+| Add-ons | Gateway, DNS, Kargo, Kyverno, Prometheus, Grafana, Loki and the rest | Argo CD, from `clusters/<cluster>/` and `platform/` |
 | Services | Bookstore in dev, staging and prod | Argo CD, from `apps/` and the chart in [helm-charts](https://github.com/atkaridarshan-org/helm-charts) |
 
-The root Application reads `bootstrap/`. That folder holds one Application per add-on and an ApplicationSet, which makes one Application for every `config.yaml` under `apps/`. So everything in the cluster can be traced back to a file in this repo.
+The root Application reads `clusters/<cluster>/bootstrap/`. That folder holds one Application per add-on and an ApplicationSet, which makes one Application for every `config.yaml` under `apps/`. So everything in the cluster can be traced back to a file in this repo.
 
 ## How the parts reach each other
 
