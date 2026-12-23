@@ -1,5 +1,5 @@
 # AWS access for the backup jobs in this repo. Copy this file into the cluster/ folder of prod's copy of
-# https://github.com/atkaridarshan-org/terraform-aws-platform/tree/v0.3.0/examples/complete and apply it.
+# https://github.com/atkaridarshan-org/terraform-aws-platform/tree/v0.3.1/examples/complete and apply it.
 # The example already has the roles of the add-ons.
 
 # Each job may only add files under its own prefix: not read, list or delete.
@@ -21,7 +21,7 @@ data "aws_iam_policy_document" "gitops_backup" {
 }
 
 module "gitops_backup_role" {
-  source   = "git::https://github.com/atkaridarshan-org/terraform-aws-platform.git//modules/irsa-role?ref=v0.3.0"
+  source   = "git::https://github.com/atkaridarshan-org/terraform-aws-platform.git//modules/irsa-role?ref=v0.3.1"
   for_each = local.gitops_backups
 
   name              = "${var.name}-backup-${each.key}"

@@ -31,7 +31,7 @@ The clusters do not talk to each other. They share only this repo and the image 
 | Backup jobs | S3 | Store database dumps | IAM role that can only add files |
 | Alloy, Prometheus | Pods | Collect logs and metrics | The cluster's own service accounts |
 
-The IAM roles of the backup jobs are in `terraform/gitops-roles.tf` in this repo, and the others in your copy of the [Terraform example](https://github.com/atkaridarshan-org/terraform-aws-platform/tree/v0.3.0/examples/complete) and the modules it uses. Each one belongs to one service account. Secrets are listed in the [README](../README.md#secrets), and the permissions of each GitHub App in [GitHub Apps](github-apps.md).
+The IAM roles of the backup jobs are in `terraform/gitops-roles.tf` in this repo, and the others in your copy of the [Terraform example](https://github.com/atkaridarshan-org/terraform-aws-platform/tree/v0.3.1/examples/complete) and the modules it uses. Each one belongs to one service account. Secrets are listed in the [README](../README.md#secrets), and the permissions of each GitHub App in [GitHub Apps](github-apps.md).
 
 ## When a change does not arrive
 

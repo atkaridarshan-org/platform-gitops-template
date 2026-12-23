@@ -6,7 +6,7 @@ You build two clusters: `nonprod` for dev, staging and Kargo, and `prod`. If tha
 
 ## Before you start
 
-- What the [complete Terraform example](https://github.com/atkaridarshan-org/terraform-aws-platform/tree/v0.3.0/examples/complete) asks for: Terraform, the AWS CLI, kubectl, AWS access, and a public hosted zone in Route 53. Its README also gives the monthly cost, which you pay for each cluster.
+- What the [complete Terraform example](https://github.com/atkaridarshan-org/terraform-aws-platform/tree/v0.3.1/examples/complete) asks for: Terraform, the AWS CLI, kubectl, AWS access, and a public hosted zone in Route 53. Its README also gives the monthly cost, which you pay for each cluster.
 - Two AWS accounts, one for prod and one for non-prod. A mistake or a leaked key in one then cannot reach the other. Both clusters in one account works too, as long as their names differ.
 - A domain for each cluster, neither inside the other, such as `nonprod.example.com` and `prod.example.com`. Each account needs a hosted zone that covers its own.
 - A GitHub organization that you own.
