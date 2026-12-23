@@ -45,24 +45,24 @@ scripts/validate.sh
 
 In `apps/platform/prod/backstage/values.yaml`, set `image.tag` to the version you released, without the `v`. Open a pull request and merge it.
 
-The namespace `platform-prod` appears in the prod cluster after the merge. Create the Secret there. The token comes from prod's Argo CD:
+The namespace `platform-prod` appears in the prod cluster after the merge. Create the Secret there. The token comes from prod's Argo CD. `--core` makes it with your access to the cluster, so no Argo CD password is needed, and it expects `argocd` as the current namespace:
 
 ```bash
-argocd login argocd.<prod domain> --username admin
+kubectl config set-context --current --namespace=argocd
 kubectl -n platform-prod create secret generic backstage \
   --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 24)" \
   --from-literal=GITHUB_APP_ID=<app id> \
   --from-literal=GITHUB_APP_CLIENT_ID=<client id> \
   --from-literal=GITHUB_APP_CLIENT_SECRET=<client secret> \
   --from-file=GITHUB_APP_PRIVATE_KEY=<path to the .pem file> \
-  --from-literal=ARGOCD_AUTH_TOKEN="$(argocd account generate-token --account backstage)"
+  --from-literal=ARGOCD_AUTH_TOKEN="$(argocd account generate-token --account backstage --core)"
 ```
 
 **Two clusters:** add non-prod's side to the same Secret. First, with `kubectl` connected to **non-prod**:
 
 ```bash
-argocd login argocd.<non-prod domain> --username admin
-argocd_token=$(argocd account generate-token --account backstage)
+kubectl config set-context --current --namespace=argocd
+argocd_token=$(argocd account generate-token --account backstage --core)
 cluster_url=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
 cluster_ca=$(kubectl -n backstage get secret backstage-token -o jsonpath='{.data.ca\.crt}')
 cluster_token=$(kubectl -n backstage get secret backstage-token -o jsonpath='{.data.token}' | base64 -d)
