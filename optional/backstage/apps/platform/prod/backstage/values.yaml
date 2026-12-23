@@ -1,7 +1,7 @@
 partOf: platform
 image:
   repository: __REGISTRY__/backstage
-  tag: main-759f93d
+  tag: 1.1.0
 containerPort: 7007
 env:
   BASE_URL: https://backstage.__PROD_DOMAIN__

@@ -10,7 +10,7 @@ With [one cluster](setup.md#one-cluster-instead-of-two), skip everything below t
 
 1. Fork [backstage](https://github.com/atkaridarshan-org/backstage) and [software-templates](https://github.com/atkaridarshan-org/software-templates). In both, replace `atkaridarshan-org` with your organization where it names your own repos: `git grep atkaridarshan-org` lists the places. The templates also expect a deployment repo named `platform-gitops`. Leave the "New project" template out of `templates/all.yaml`: it writes to folders that this repo does not have. [Add a project](add-a-project.md) by hand instead.
 2. Add `backstage` to `images` in prod's `settings.tfvars` in your Terraform repo, and apply the `registry` stack.
-3. Merge a change to `main` in the fork, so that an image exists.
+3. Merge your changes to `main` in the fork, then push a version tag that does not exist yet, such as `v1.2.0`, so that a release image exists.
 
 ## 2. Access
 
@@ -43,7 +43,7 @@ git add -A
 scripts/validate.sh
 ```
 
-In `apps/platform/prod/backstage/values.yaml`, set `image.tag` to the image you built, `main-<commit>`. Open a pull request and merge it.
+In `apps/platform/prod/backstage/values.yaml`, set `image.tag` to the version you released, without the `v`. Open a pull request and merge it.
 
 The namespace `platform-prod` appears in the prod cluster after the merge. Create the Secret there. The token comes from prod's Argo CD:
 
@@ -87,4 +87,4 @@ Also give Kargo its Git access in the namespace `platform` in non-prod, as descr
 
 ## How it is updated
 
-The portal has only prod. Kargo opens a pull request for every new build of its `main` branch, and merging it deploys. While one is open, newer builds wait; close it to skip that build. The chart is not updated by Kargo: change `chartRelease` in a pull request.
+The portal has only prod. Kargo opens a pull request for every new release, and merging it deploys. While one is open, newer releases wait; close it to skip that release. The chart is not updated by Kargo: change `chartRelease` in a pull request.
