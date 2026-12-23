@@ -1,5 +1,5 @@
 # Services the platform team runs for everyone. They have one environment, prod.
-# Every merge to main in the developer portal's repo opens a pull request here; merging it deploys.
+# Every release of the developer portal opens a pull request here; merging it deploys.
 apiVersion: kargo.akuity.io/v1alpha1
 kind: Project
 metadata:
@@ -25,8 +25,8 @@ spec:
   subscriptions:
     - image:
         repoURL: __REGISTRY__/backstage
-        imageSelectionStrategy: NewestBuild
-        allowTagsRegexes: ["^main-[0-9a-f]+$"]
+        imageSelectionStrategy: SemVer
+        constraint: ">=1.0.0"
         platform: linux/amd64
         discoveryLimit: 5
 ---
@@ -54,7 +54,7 @@ spec:
         - name: pullRequest
           value: "true"
         - name: evidence
-          value: The portal has no staging. Its tests passed on main, and the image is signed.
+          value: The portal has no staging. Its tests passed on the release, and the image is signed.
       steps:
         - as: promote
           task:
