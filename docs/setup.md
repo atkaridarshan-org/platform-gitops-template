@@ -109,7 +109,7 @@ Two public repos are used directly, so you do not have to copy them:
 | Repo | Used for | If you want your own |
 |---|---|---|
 | [helm-charts](https://github.com/atkaridarshan-org/helm-charts) | The chart every service is deployed with. Kargo moves each new release to dev and staging by itself | Fork it, and replace its address in `clusters/`, `platform/delivery/` and `scripts/validate.sh` |
-| [ci-workflows](https://github.com/atkaridarshan-org/ci-workflows) | Builds and signs images. Kyverno accepts only its signature | Fork it, call the fork from your services, and change `subjectRegExp` in `platform/policies/verify-images.yaml` |
+| [ci-workflows](https://github.com/atkaridarshan-org/ci-workflows) | Builds and signs images, and attaches a signed SBOM. Kyverno requires both | Fork it, call the fork from your services, and change `subjectRegExp` in `platform/policies/verify-images.yaml` |
 
 For real use, fork both. Otherwise a change made here can reach your cluster without your review.
 

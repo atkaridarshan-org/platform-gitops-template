@@ -19,7 +19,7 @@ Create the GitHub team `shop-team` in the organization and add its members. Give
 | `platform/delivery/shop.yaml` | A Kargo `Project`, a `ProjectConfig` with the policy `glob:shop-*`, and the `charts` Warehouse, copied from `bookstore.yaml`. Leave out the rest: each service brings its own Warehouse and Stages. |
 | `.github/CODEOWNERS` | `/apps/shop/ @__GITHUB_ORG__/shop-team @__GITHUB_ORG__/platform-team` |
 
-Keep the label `project: shop` on the namespaces. It is what makes Kyverno check image signatures there.
+Keep the label `project: shop` on the namespaces. It is what makes Kyverno check image signatures and SBOMs there.
 
 ## 3. Kargo's Git access
 

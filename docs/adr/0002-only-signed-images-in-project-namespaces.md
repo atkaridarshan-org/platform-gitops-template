@@ -10,8 +10,9 @@ The registry alone does not prove where an image came from. Anyone who can push 
 
 ## Decision
 
-- **Kyverno refuses platform images without a valid signature** when a pod starts in a project namespace.
+- **Kyverno refuses platform images without a valid signature** when a pod starts in a project namespace, or when `kubectl debug` adds a container to a running one.
 - **The accepted signer is the shared release pipeline in `ci-workflows`**, not each service's repo. One rule covers every service, and a repo cannot get around the pipeline by signing for itself.
+- **The image must also have an SBOM signed by the same pipeline.** Every running image can then be searched for a vulnerable package. The check proves that the SBOM exists and who made it, not that the image is free of vulnerabilities.
 - **Signing is keyless.** The signature carries the pipeline's GitHub identity, so there is no signing key to store or leak.
 - **If the check cannot run, the pod is refused.** Letting it through would make the check easy to avoid.
 - **Images from other registries are not checked.** MongoDB and PostgreSQL are not built by our pipeline.
