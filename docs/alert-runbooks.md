@@ -1,38 +1,36 @@
-# 📕 Alert Runbooks
+# Alert runbooks
 
 One entry per alert in [`platform/monitoring/config/`](../platform/monitoring/config). Each alert's `runbook_url` links to its heading here.
 
 Alerts that come with the chart (`Kube*`, `Node*`, `Prometheus*`) link to the upstream [runbooks.prometheus-operator.dev](https://runbooks.prometheus-operator.dev/) instead.
 
-## 📋 Overview
+## Overview
 
 | Alert | Severity | Fires after | Inhibited by |
 |---|---|---|---|
-| [DeploymentFullyDown](#deploymentfullydown) | 🔴 critical | 5m | — |
-| [DeploymentDegraded](#deploymentdegraded) | 🟡 warning | 15m | DeploymentFullyDown |
-| [DeploymentRolloutStuck](#deploymentrolloutstuck) | 🟡 warning | 5m | — |
-| [StatefulSetFullyUnavailable](#statefulsetfullyunavailable) | 🔴 critical | 5m | — |
-| [StatefulSetReplicasNotReady](#statefulsetreplicasnotready) | 🟡 warning | 10m | StatefulSetFullyUnavailable |
-| [BackupMissing](#backupmissing) | 🔴 critical | 36h without a backup | — |
-| [LogsLost](#logslost) | 🟡 warning | 15m | — |
-| [ContainerOOMKilled](#containeroomkilled) | 🔴 critical | immediately | — |
-| [ContainerMemoryNearLimit](#containermemorynearlimit) | 🟡 warning | 15m | — |
-| [ContainerHighCPUThrottling](#containerhighcputhrottling) | 🟡 warning | 20m | — |
-| [ArgoCDAppDegraded](#argocdappdegraded) | 🔴 critical | 5m | ArgoCDAppSyncFailed |
-| [ArgoCDAppSyncFailed](#argocdappsyncfailed) | 🔴 critical | 5m | — |
-| [ArgoCDAppSyncStuck](#argocdappsyncstuck) | 🟡 warning | 20m | — |
-| [ArgoCDAppUnhealthy](#argocdappunhealthy) | 🟡 warning | 20m | — |
-| [ArgoCDControllerDown](#argocdcontrollerdown) | 🔴 critical | 5m | — |
+| [DeploymentFullyDown](#deploymentfullydown) | critical | 5m | — |
+| [DeploymentDegraded](#deploymentdegraded) | warning | 15m | DeploymentFullyDown |
+| [DeploymentRolloutStuck](#deploymentrolloutstuck) | warning | 5m | — |
+| [StatefulSetFullyUnavailable](#statefulsetfullyunavailable) | critical | 5m | — |
+| [StatefulSetReplicasNotReady](#statefulsetreplicasnotready) | warning | 10m | StatefulSetFullyUnavailable |
+| [BackupMissing](#backupmissing) | critical | 36h without a backup | — |
+| [LogsLost](#logslost) | warning | 15m | — |
+| [ContainerOOMKilled](#containeroomkilled) | critical | immediately | — |
+| [ContainerMemoryNearLimit](#containermemorynearlimit) | warning | 15m | — |
+| [ContainerHighCPUThrottling](#containerhighcputhrottling) | warning | 20m | — |
+| [ArgoCDAppDegraded](#argocdappdegraded) | critical | 5m | ArgoCDAppSyncFailed |
+| [ArgoCDAppSyncFailed](#argocdappsyncfailed) | critical | 5m | — |
+| [ArgoCDAppSyncStuck](#argocdappsyncstuck) | warning | 20m | — |
+| [ArgoCDAppUnhealthy](#argocdappunhealthy) | warning | 20m | — |
+| [ArgoCDControllerDown](#argocdcontrollerdown) | critical | 5m | — |
 
-A 🔴 critical alert also inhibits a 🟡 warning of the same name in the same namespace.
+A critical alert also inhibits a warning of the same name in the same namespace.
 
----
-
-## 🚀 Deployments
+## Deployments
 
 ### DeploymentFullyDown
 
-🔴 **critical** · fires after 5m without an available replica · Deployment not paused
+**critical** · fires after 5m without an available replica · Deployment not paused
 
 No replica is available. The service is unreachable.
 
@@ -57,7 +55,7 @@ If a new version caused it, revert the commit in this repo that changed `image.t
 
 ### DeploymentDegraded
 
-🟡 **warning** · fires after 15m · more than 25% of the wanted replicas missing · inhibited by `DeploymentFullyDown`
+**warning** · fires after 15m · more than 25% of the wanted replicas missing · inhibited by `DeploymentFullyDown`
 
 The service is up with reduced capacity. The extra pod of a rollout does not count.
 
@@ -81,7 +79,7 @@ If every failure is on one node, cordon it: `kubectl cordon <node>`.
 
 ### DeploymentRolloutStuck
 
-🟡 **warning** · fires 5m after Kubernetes gives up waiting for new pods (by default after 10m)
+**warning** · fires 5m after Kubernetes gives up waiting for new pods (by default after 10m)
 
 A new version was deployed, but its pods do not become ready. The old pods keep serving.
 
@@ -103,13 +101,11 @@ The same as for [DeploymentFullyDown](#deploymentfullydown).
 
 Fix the new version, or go back to the previous one as described under [DeploymentFullyDown](#deploymentfullydown).
 
----
-
-## 🗄️ StatefulSets
+## StatefulSets
 
 ### StatefulSetFullyUnavailable
 
-🔴 **critical** · fires after 5m · zero ready replicas
+**critical** · fires after 5m · zero ready replicas
 
 Typically a database or message broker. Expect knock-on failures in whatever depends on it.
 
@@ -129,7 +125,7 @@ kubectl describe pod -n <namespace> <statefulset>-0
 
 ### StatefulSetReplicasNotReady
 
-🟡 **warning** · fires after 10m · some but not all replicas ready · inhibited by `StatefulSetFullyUnavailable`
+**warning** · fires after 10m · some but not all replicas ready · inhibited by `StatefulSetFullyUnavailable`
 
 For quorum services, losing a majority stops writes even while some pods look up.
 
@@ -140,13 +136,11 @@ kubectl get pods -n <namespace> -l <statefulset-selector>
 kubectl describe pod -n <namespace> <not-ready-pod>
 ```
 
----
-
-## 📦 Containers
+## Containers
 
 ### ContainerOOMKilled
 
-🔴 **critical** · fires immediately · OOM kill in the last 10m
+**critical** · fires immediately · OOM kill in the last 10m
 
 The event is instantaneous, so there is no `for:` delay.
 
@@ -169,7 +163,7 @@ max_over_time(container_memory_working_set_bytes{container="<name>"}[7d])
 
 ### ContainerMemoryNearLimit
 
-🟡 **warning** · fires after 15m · working set above 90% of the limit
+**warning** · fires after 15m · working set above 90% of the limit
 
 `ContainerOOMKilled` is likely next.
 
@@ -187,7 +181,7 @@ topk(10,
 
 ### ContainerHighCPUThrottling
 
-🟡 **warning** · fires after 20m · more than 50% of CPU periods throttled
+**warning** · fires after 20m · more than 50% of CPU periods throttled
 
 The container is being slowed by its own limit, so latency will be visibly bad.
 
@@ -199,15 +193,13 @@ CPU p95 in Grafana, ignoring the first 5m after start so startup bursts don't sk
 
 Raise or remove the CPU limit. A limit is a throttle, not a safety net: the request already guarantees the share, so don't reserve the startup burst permanently.
 
----
+## Argo CD
 
-## 🔄 ArgoCD
-
-Highest-signal alerts in this set: broken ArgoCD blocks deploys for everyone.
+Highest-signal alerts in this set: broken Argo CD blocks deploys for everyone.
 
 ### ArgoCDAppDegraded
 
-🔴 **critical** · fires after 5m · health `Degraded` · inhibited by `ArgoCDAppSyncFailed`
+**critical** · fires after 5m · health `Degraded` · inhibited by `ArgoCDAppSyncFailed`
 
 The app synced, but the resulting workload is unhealthy.
 
@@ -217,13 +209,13 @@ Pods in the target namespace. The Deployment and StatefulSet entries above apply
 
 ### ArgoCDAppSyncFailed
 
-🔴 **critical** · fires after 5m · `Degraded` **and** `OutOfSync`
+**critical** · fires after 5m · `Degraded` **and** `OutOfSync`
 
 A sync ran and left the app broken.
 
 **Check**
 
-Last Sync → Result in the ArgoCD UI.
+Last Sync → Result in the Argo CD UI.
 
 **Usual causes**
 
@@ -233,31 +225,30 @@ Last Sync → Result in the ArgoCD UI.
 
 **Fix**
 
-Fix in git and re-sync. Don't hand-edit the live resource: ArgoCD reverts it.
+Fix in git and re-sync. Don't hand-edit the live resource: Argo CD reverts it.
 
 ### ArgoCDAppSyncStuck
 
-🟡 **warning** · fires after 20m · `Progressing` and not `Synced`
+**warning** · fires after 20m · `Progressing` and not `Synced`
 
 Not failed, but not converging, and it blocks later syncs.
 
 **Check**
 
-The ArgoCD UI shows which resource is still progressing.
+The Argo CD UI shows which resource is still progressing.
 
 ### ArgoCDAppUnhealthy
 
-🟡 **warning** · fires after 20m · health `Missing` or `Unknown`
+**warning** · fires after 20m · health `Missing` or `Unknown`
 
 - `Missing`: someone usually deleted a live resource by hand.
 - `Unknown`: often a referenced CRD isn't installed.
 
 ### ArgoCDControllerDown
 
-🔴 **critical** · fires after 5m · no `argocd_app_info` series
+**critical** · fires after 5m · no `argocd_app_info` series
 
-> [!WARNING]
-> Every other ArgoCD alert is blind while this one fires, because they all read the same metric.
+**Warning:** Every other Argo CD alert is blind while this one fires, because they all read the same metric.
 
 It uses `absent()` rather than `up == 0` deliberately: a deleted PodMonitor or renamed job label produces no series, and `up == 0` can't fire on a series that doesn't exist.
 
@@ -271,13 +262,11 @@ count by (job) (up)
 
 Compare the job label against the PodMonitor in [`argocd-metrics.yaml`](../platform/monitoring/config/argocd-metrics.yaml).
 
----
-
-## 💾 Backups
+## Backups
 
 ### BackupMissing
 
-🔴 **critical** · fires when a `*-backup` CronJob has not succeeded for 36h
+**critical** · fires when a `*-backup` CronJob has not succeeded for 36h
 
 Users notice nothing yet, but a lost disk would now cost more than a day of data.
 
@@ -298,13 +287,11 @@ kubectl -n <namespace> logs job/<job> -c upload
 
 Fix the cause, then run a backup by hand; see [restore-database.md](restore-database.md).
 
----
-
-## 📜 Logs
+## Logs
 
 ### LogsLost
 
-🟡 **warning** · fires after 15m of dropped log lines
+**warning** · fires after 15m of dropped log lines
 
 Services keep running, but some of their logs will be missing in Grafana.
 

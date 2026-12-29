@@ -71,7 +71,7 @@ Each cluster has one load balancer for all projects. The Gateway (`clusters/<clu
 
 ## Which images may run
 
-`platform/policies/` refuses pods in project namespaces whose platform image was not built and signed by the shared pipeline in `ci-workflows`. Images from other registries, such as MongoDB, are not checked. To see the results, run `kubectl get policyreports -A`.
+`platform/policies/` refuses pods in project namespaces whose platform image was not built and signed by the shared pipeline in `ci-workflows`, or has no SBOM signed by it. Images from other registries, such as MongoDB, are not checked. To see the results, run `kubectl get policyreports -A`.
 
 ## Monitoring
 

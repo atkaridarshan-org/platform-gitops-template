@@ -26,7 +26,7 @@ The clusters do not talk to each other. They share only this repo and the image 
 | Kargo | Argo CD in the same cluster | Start a sync of dev or staging and wait until it is healthy | The `kargo.akuity.io/authorized-stage` annotation on each Application |
 | Argo CD | This repo | Read what should run | GitHub App, Secret `platform-gitops-repo` |
 | Argo CD | `helm-charts` | Read the chart at a release tag | None, the repo is public |
-| Kyverno | ECR | Check an image's signature before its pod may start | IAM role |
+| Kyverno | ECR | Check an image's signature and SBOM before its pod may start | IAM role |
 | Load balancer controller, ExternalDNS, Cluster Autoscaler | AWS | Create the load balancer, DNS records and nodes | One IAM role each |
 | Backup jobs | S3 | Store database dumps | IAM role that can only add files |
 | Alloy, Prometheus | Pods | Collect logs and metrics | The cluster's own service accounts |
@@ -39,11 +39,11 @@ Follow it in the order it travels, and stop at the first step that is wrong:
 
 | Step | Look at | Usual reasons it stops here |
 |---|---|---|
-| 1. The image is built | The service repo's Actions tab, job `publish` | A failed test or build, or no entry for the image in `images` in prod's `settings.tfvars` in your Terraform repo |
+| 1. The image is built | The service repo's Actions tab, job `publish` | A failed test or build, a critical vulnerability with a fix, or no entry for the image in `images` in prod's `settings.tfvars` in your Terraform repo |
 | 2. Kargo sees the version | `kargo.<non-prod domain>`, the project's warehouses | Not a `main-*` build or an `X.Y.Z` release |
 | 3. Kargo writes it here | `kubectl -n bookstore get stages,promotions` | Automatic promotion is off. For prod, the pull request is waiting for a merge. |
 | 4. Argo CD applies it | `argocd.<domain>` of the cluster where that environment runs, or `kubectl -n argocd get applications` | An error in the values; the Application shows it |
-| 5. The pod starts | `kubectl -n <namespace> get pods` and `get events` | Kyverno refused an unsigned image, a missing Secret, or a failing readiness check |
+| 5. The pod starts | `kubectl -n <namespace> get pods` and `get events` | Kyverno refused an image without a signature or a signed SBOM, a missing Secret, or a failing readiness check |
 | 6. Users reach it | The service's address, and `kubectl -n <namespace> get httproute` | The namespace is not on the Gateway's list, or the DNS record is still being made |
 
 ## Which guide to use
