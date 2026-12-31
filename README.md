@@ -30,20 +30,12 @@ Each has its own Argo CD, gateway, monitoring and logs, ideally in its own AWS a
 
 ## How it fits together
 
-```mermaid
-flowchart LR
-  tf[Terraform] -->|creates| aws[AWS: network, EKS, ECR, S3]
-  tf -->|installs| argocd[Argo CD, one per cluster]
-  repo[This repo] -->|clusters/, platform/, apps/| argocd
-  chart[helm-charts] -->|release tag| argocd
-  ci[Service CI] -->|signed image| ecr[(ECR, in prod's account)]
-  ecr --> kargo[Kargo, in non-prod]
-  chart --> kargo
-  kargo -->|commit or pull request| repo
-  argocd --> addons[Add-ons]
-  argocd --> services[Services]
-  addons -->|traffic, image checks, metrics, logs| services
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/two-clusters-dark.svg">
+  <img src="docs/images/two-clusters-light.svg" alt="GitHub Actions builds and signs one image and stores it in Amazon ECR, in prod's account. Kargo in non-prod finds it, commits the version to Git for dev and staging, and opens a pull request for prod that you merge. Each cluster's own Argo CD reads Git and changes only that cluster. Both clusters run the same image." width="100%">
+</picture>
+
+Not shown: Terraform creates the AWS side and installs Argo CD, and both clusters read the public chart in [helm-charts](https://github.com/atkaridarshan-org/helm-charts).
 
 [How it all fits together](docs/how-it-works.md) explains the connections and where to look when a change does not arrive.
 
